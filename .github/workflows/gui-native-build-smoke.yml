@@ -1,7 +1,16 @@
 {
   "name": "GUI native build smoke",
   "on": {
-    "workflow_dispatch": {}
+    "workflow_dispatch": {
+      "inputs": {
+        "upload_artifacts": {
+          "description": "Upload application packages",
+          "required": false,
+          "type": "boolean",
+          "default": false
+        }
+      }
+    }
   },
   "permissions": {
     "contents": "read"
@@ -41,7 +50,8 @@
             "path": "${{ runner.temp }}/monet-artifact/*",
             "if-no-files-found": "error",
             "retention-days": 7
-          }
+          },
+          "if": "${{ inputs.upload_artifacts }}"
         }
       ]
     },
@@ -100,7 +110,8 @@
             "path": "${{ runner.temp }}/monet-artifact/*",
             "if-no-files-found": "error",
             "retention-days": 7
-          }
+          },
+          "if": "${{ inputs.upload_artifacts }}"
         }
       ]
     },
@@ -140,7 +151,8 @@
             "path": "${{ runner.temp }}/monet-artifact/*",
             "if-no-files-found": "error",
             "retention-days": 7
-          }
+          },
+          "if": "${{ inputs.upload_artifacts }}"
         }
       ]
     }
