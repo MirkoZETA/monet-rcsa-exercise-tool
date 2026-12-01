@@ -1,0 +1,857 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "MONet compact unified contract 1 (semantic checks also required)",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": "monet-contract/1"
+    },
+    "backend": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "release": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "release"
+      ],
+      "additionalProperties": false
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "docker": {
+      "type": "object",
+      "properties": {
+        "image": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "image"
+      ],
+      "additionalProperties": false
+    },
+    "parameters": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "option": {
+            "type": "string",
+            "minLength": 1
+          },
+          "resource_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "option_style": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "enum": [
+              "choice",
+              "integer",
+              "boolean",
+              "string",
+              "runtime_path"
+            ]
+          },
+          "position": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "editable": {
+            "type": "boolean"
+          },
+          "default": {
+            "type": [
+              "string",
+              "integer",
+              "boolean"
+            ]
+          },
+          "choices": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "token": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "description": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "token"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "minimum": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "maximum": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          },
+          "min_length": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65536
+          },
+          "max_length": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 65536
+          },
+          "true_token": {
+            "type": "string",
+            "minLength": 1
+          },
+          "false_token": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "type"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "position"
+            ],
+            "not": {
+              "required": [
+                "option"
+              ]
+            }
+          },
+          {
+            "required": [
+              "option"
+            ],
+            "not": {
+              "required": [
+                "position"
+              ]
+            }
+          }
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "choice"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "choices"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "type": {
+                  "const": "boolean"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "true_token",
+                "false_token"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "resources": {
+      "type": "object",
+      "properties": {
+        "topologies": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "backend_path": {
+                "type": "string",
+                "minLength": 1
+              },
+              "format": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id",
+              "backend_path",
+              "format"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "topologies"
+      ],
+      "additionalProperties": false
+    },
+    "result_profile": {
+      "enum": [
+        "monet-reports/0.2.1",
+        "monet-reports/mapped-1",
+        "monet-reports/0.3.0"
+      ]
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "format": {
+            "enum": [
+              "text",
+              "csv"
+            ]
+          },
+          "key": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "schema_version": {
+            "enum": [
+              "monet-reports/0.2.1",
+              "monet-reports/mapped-1",
+              "monet-reports/0.3.0"
+            ]
+          },
+          "mapping": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "const": "monet-fields/1"
+              },
+              "profile": {
+                "type": "string",
+                "minLength": 1
+              },
+              "fields": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "column": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "semantic_version": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "type": {
+                      "enum": [
+                        "string",
+                        "integer",
+                        "decimal",
+                        "boolean"
+                      ]
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "missing_tokens": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "uniqueItems": true
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "column",
+                    "type",
+                    "unit",
+                    "description",
+                    "required",
+                    "semantic_version"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "version",
+              "profile",
+              "fields"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "format"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "plots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "enum": [
+              "link_utilization_box",
+              "fiber_utilization_box",
+              "demand_capacity_tbps",
+              "demand_capacity_percent",
+              "demand_difference_gbps",
+              "demand_difference_percent",
+              "lightpath_bitrate_groups",
+              "lightpath_length",
+              "lightpath_gsnr",
+              "lightpath_margin",
+              "lightpath_efficiency"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1,
+            "enum": [
+              "box"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "x": {
+            "type": "string",
+            "minLength": 1
+          },
+          "y": {
+            "type": "string",
+            "minLength": 1
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "compare": {
+            "type": "string",
+            "minLength": 1
+          },
+          "presentation": {
+            "type": "object",
+            "properties": {
+              "gallery_title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              },
+              "gallery_description": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              },
+              "figure_title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              },
+              "x_label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              },
+              "y_label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              },
+              "tooltip_text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              },
+              "details_text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              },
+              "legend_labels": {
+                "oneOf": [
+                  {
+                    "type": "array",
+                    "minItems": 2,
+                    "maxItems": 4,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "pattern": "^[^\\u0000]+$"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500,
+                      "pattern": "^[^\\u0000]+$"
+                    }
+                  }
+                ]
+              },
+              "show_grid": {
+                "type": "boolean"
+              },
+              "population_text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              },
+              "percentage_text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              },
+              "density_text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4000,
+                "pattern": "^[^\\u0000]+$"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "anyOf": [
+                {
+                  "required": [
+                    "title"
+                  ]
+                },
+                {
+                  "required": [
+                    "type"
+                  ]
+                },
+                {
+                  "required": [
+                    "source"
+                  ]
+                },
+                {
+                  "required": [
+                    "x"
+                  ]
+                },
+                {
+                  "required": [
+                    "y"
+                  ]
+                },
+                {
+                  "required": [
+                    "unit"
+                  ]
+                },
+                {
+                  "required": [
+                    "compare"
+                  ]
+                }
+              ]
+            },
+            "then": {
+              "required": [
+                "title",
+                "type",
+                "source",
+                "x",
+                "y"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "id": {
+                  "not": {
+                    "const": "link_utilization_box"
+                  }
+                }
+              }
+            },
+            "then": {
+              "propertyNames": {
+                "enum": [
+                  "id",
+                  "presentation"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "id": {
+                  "enum": [
+                    "demand_capacity_tbps",
+                    "demand_capacity_percent"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "presentation": {
+                  "properties": {
+                    "legend_labels": {
+                      "type": "array",
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "pattern": "^[^\\u0000]+$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "id": {
+                  "enum": [
+                    "lightpath_gsnr",
+                    "lightpath_margin"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "presentation": {
+                  "properties": {
+                    "legend_labels": {
+                      "type": "object",
+                      "properties": {
+                        "density": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "pattern": "^[^\\u0000]+$"
+                        },
+                        "median": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "pattern": "^[^\\u0000]+$"
+                        },
+                        "extrema": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "pattern": "^[^\\u0000]+$"
+                        },
+                        "fallback": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "pattern": "^[^\\u0000]+$"
+                        },
+                        "zero_margin": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500,
+                          "pattern": "^[^\\u0000]+$"
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "id": {
+                  "not": {
+                    "enum": [
+                      "demand_capacity_tbps",
+                      "demand_capacity_percent",
+                      "lightpath_gsnr",
+                      "lightpath_margin"
+                    ]
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "presentation": {
+                  "properties": {
+                    "legend_labels": {
+                      "type": "array",
+                      "minItems": 4,
+                      "maxItems": 4,
+                      "items": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 500,
+                        "pattern": "^[^\\u0000]+$"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "id": {
+                  "not": {
+                    "enum": [
+                      "fiber_utilization_box",
+                      "lightpath_bitrate_groups",
+                      "lightpath_length",
+                      "lightpath_gsnr",
+                      "lightpath_margin",
+                      "lightpath_efficiency"
+                    ]
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "presentation": {
+                  "not": {
+                    "required": [
+                      "population_text"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "id": {
+                  "not": {
+                    "enum": [
+                      "demand_difference_percent"
+                    ]
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "presentation": {
+                  "not": {
+                    "required": [
+                      "percentage_text"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "id": {
+                  "not": {
+                    "enum": [
+                      "lightpath_gsnr",
+                      "lightpath_margin"
+                    ]
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "presentation": {
+                  "not": {
+                    "required": [
+                      "density_text"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "id": {
+                  "const": "lightpath_gsnr"
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "presentation": {
+                  "properties": {
+                    "legend_labels": {
+                      "not": {
+                        "required": [
+                          "zero_margin"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "backend",
+    "name",
+    "docker",
+    "parameters",
+    "resources",
+    "result_profile",
+    "outputs",
+    "plots"
+  ],
+  "additionalProperties": false
+}
