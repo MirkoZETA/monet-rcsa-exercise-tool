@@ -92,7 +92,8 @@ def inspect_notices(bundle, root):
         path = base.joinpath(*name.parts)
         if not path.resolve().is_relative_to(bundle.resolve()) or not path.is_file() or sha(path) != entry['sha256']:
             raise RuntimeError('Missing or changed legal file: ' + str(name))
-    for relative in ('LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md'):
+    for relative in ('LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md',
+                     'packaging/rebuild-and-replace.md', 'packaging/source-index.json'):
         path = base / 'legal/gui' / relative
         if 'legal/gui/' + relative not in listed:
             raise RuntimeError('GUI legal file is missing from inventory: ' + relative)
@@ -144,10 +145,52 @@ def probe(executable,contract):
                     except subprocess.TimeoutExpired:process.kill();process.wait(timeout=5)
 
 
+def write_release_reports(bundle, output, manifest, inventory):
+    """Export only verified legal texts and JSON, never the application bundle."""
+    report = output / 'reports'
+    if report.exists():
+        raise RuntimeError('Use a fresh report directory; refusing stale report contents.')
+    legal_manifest = next(p for p in sorted(bundle.rglob('legal/manifest.json')) if p.is_file())
+    base = legal_manifest.parent.parent
+    # inspect_notices has validated paths/hashes before this function is called.
+    for entry in inventory['files']:
+        relative = PurePosixPath(entry['path'])
+        if not relative.parts or relative.is_absolute() or '..' in relative.parts or relative.parts[0] != 'legal':
+            raise RuntimeError('Unsafe legal report path')
+        source = base.joinpath(*relative.parts)
+        if sha(source) != entry['sha256']:
+            raise RuntimeError('Legal report changed after inspection')
+        destination = report.joinpath(*relative.parts)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
+    report.mkdir(parents=True, exist_ok=True)
+    (report/'legal-inventory.json').write_text(json.dumps(inventory, indent=2)+'\n')
+    (report/'build-metadata.json').write_text(json.dumps(manifest, indent=2)+'\n')
+    gaps = {
+        'distribution_approval': 'NOT GRANTED',
+        'components_without_notice': [c['name'] for c in inventory['components'] if not c['notices']],
+        'unattributed_native_libraries': [n['path'] for n in inventory['native_libraries'] if not n['package']],
+        'native_libraries_without_version': [n['path'] for n in inventory['native_libraries'] if not n['package_version']],
+        'python_notice_missing': not inventory['python']['notices'],
+        'selected_components_requiring_source_review': [
+            {'name': c['name'], 'version': c['version'],
+             'license_expression': c['license_expression'], 'license_metadata': c['license_metadata']}
+            for c in inventory['components']],
+        'source_and_replacement_verification': 'UNVERIFIED: reconcile exact native inventories with source index and test replacement on each platform',
+        'wheel_vendor_build_configuration': 'UNVERIFIED: exact Qt patches/configuration are not established by matching version numbers',
+    }
+    (report/'release-gaps.json').write_text(json.dumps(gaps, indent=2)+'\n')
+    files = {p.relative_to(report).as_posix(): sha(p) for p in report.rglob('*') if p.is_file()}
+    (report/'report-sha256.json').write_text(json.dumps(files, indent=2)+'\n')
+    return report
+
+
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--bundle',required=True,type=Path)
     parser.add_argument('--output',required=True,type=Path);parser.add_argument('--arch',required=True)
-    parser.add_argument('--probe',action='store_true');args=parser.parse_args()
+    parser.add_argument('--probe',action='store_true')
+    parser.add_argument('--reports-only',action='store_true',help='Inspect/probe and export legal/build reports without archiving executables.')
+    args=parser.parse_args()
     mac=sys.platform=='darwin'
     if sys.platform not in ('win32','darwin','linux'):parser.error('Collect on the matching native build host.')
     native={'amd64':'x86_64','x86_64':'x86_64','arm64':'arm64'}.get(platform.machine().lower())
@@ -169,19 +212,23 @@ def main():
         if not os.access(executable,os.X_OK):raise RuntimeError('App executable lacks executable permission.')
     startup=probe(executable,contract) if args.probe else {'status':'NOT RUN'}
     gui_version=tomllib.loads((root/'gui/pyproject.toml').read_text())['project']['version']
-    archive=archive_bundle(bundle,out,gui_version,args.arch,sys.platform)
-    from PyQt6.QtCore import QT_VERSION_STR,PYQT_VERSION_STR
+    archive=None if args.reports_only else archive_bundle(bundle,out,gui_version,args.arch,sys.platform)
+    from PyQt6.QtCore import QT_VERSION_STR,PYQT_VERSION_STR,qVersion
     manifest={'commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),
         'os':platform.platform(),'architecture':args.arch,'python':sys.version,'pyinstaller':version('pyinstaller'),
-        'qt':QT_VERSION_STR,'pyqt':PYQT_VERSION_STR,'dependencies':sorted(f"{d.metadata['Name']}=={d.version}" for d in distributions()),
+        'qt':QT_VERSION_STR,'qt_runtime':qVersion(),'pyqt':PYQT_VERSION_STR,'dependencies':sorted(f"{d.metadata['Name']}=={d.version}" for d in distributions()),
         'source_dirty':bool(subprocess.check_output(['git','status','--porcelain','--untracked-files=normal'],cwd=root,text=True).strip()),
+        'dependency_locks':{p.name:sha(p) for p in (root/'gui/packaging').glob('requirements-*.lock')},
+        'packaging_inputs':{p.name:sha(p) for p in (root/'gui/packaging').iterdir() if p.suffix in ('.py','.spec','.ps1')},
         'gui_version':gui_version,'legal_notice_integrity':'PASS','distribution_approval':legal['distribution_approval'],
         'contract_sha256':sha(root/'backend_contract.json'),'backend':contract['backend'],'image':contract['docker']['image'],
-        'artifact':archive.name,'artifact_sha256':sha(archive),'resources':{k:str(p.relative_to(bundle)) for k,p in located.items()},
+        'artifact':archive.name if archive else None,'artifact_sha256':sha(archive) if archive else None,'resources':{k:str(p.relative_to(bundle)) for k,p in located.items()},
         'build':{'status':'PASS'},'frozen_startup':startup,'signature':signature,
         'Docker_integration':{'status':'NOT RUN'},'end_to_end':{'status':'NOT RUN'}}
-    (out/(archive.name+'.manifest.json')).write_text(json.dumps(manifest,indent=2)+'\n')
-    (out/(archive.name+'.sha256')).write_text(sha(archive)+'  '+archive.name+'\n')
+    write_release_reports(bundle,out,manifest,legal)
+    if archive is not None:
+        (out/(archive.name+'.manifest.json')).write_text(json.dumps(manifest,indent=2)+'\n')
+        (out/(archive.name+'.sha256')).write_text(sha(archive)+'  '+archive.name+'\n')
 
 
 if __name__=='__main__':main()
