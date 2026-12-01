@@ -46,7 +46,8 @@ def collect_notice_datas(root, analysis, output):
         datas[destination] = source
         return destination
 
-    for relative in ('LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md'):
+    for relative in ('LICENSE', 'LICENSING.md', 'THIRD_PARTY_NOTICES.md',
+                     'packaging/rebuild-and-replace.md', 'packaging/source-index.json'):
         add(root / 'gui' / relative, 'legal/gui/' + relative)
     records = [row for attr in ('pure', 'binaries', 'scripts')
                for row in getattr(analysis, attr, ()) if len(row) == 3]
@@ -114,11 +115,18 @@ def collect_notice_datas(root, analysis, output):
                 if common.is_file():
                     add(common, 'legal/system/common-licenses/' + name)
     system_versions = {}
+    system_sources = {}
     if system_owners:
-        result = subprocess.run(['dpkg-query', '--show', '--showformat=${binary:Package}\t${Version}\n',
+        result = subprocess.run(['dpkg-query', '--show', '--showformat=${binary:Package}\t${Version}\t${source:Package}\t${source:Version}\n',
                                  *sorted(set(system_owners.values()))],
                                 capture_output=True, text=True, timeout=10, check=True)
-        system_versions = dict(line.split('\t', 1) for line in result.stdout.splitlines() if '\t' in line)
+        for line in result.stdout.splitlines():
+            fields = line.split('\t')
+            if len(fields) >= 2:
+                system_versions[fields[0]] = fields[1]
+            if len(fields) == 4:
+                system_sources[fields[0]] = {'package': fields[2], 'version': fields[3]}
+
     component_versions = {normalized(c['name']): c['version'] for c in components}
     native = []
     stdlib = Path(sysconfig.get_path('stdlib')).resolve()
@@ -147,6 +155,7 @@ def collect_notice_datas(root, analysis, output):
         'python': {'version': sys.version.split()[0], 'notices': python_notices},
         'native_libraries': sorted(native, key=lambda c: c['path']),
         'system_package_versions': system_versions,
+        'system_source_packages': system_sources,
         'installed_but_not_selected': sorted(uncollected, key=lambda c: normalized(c['name'])),
         'files': texts,
     }

@@ -126,3 +126,34 @@ compliance determination.
 Topology resources are loaded from the installed digest-pinned backend image and
 cached per image. Native bundles contain the bootstrap contract/schema, never
 backend topology JSONs or a fallback manifest. A cold cache requires Docker.
+
+## Release evidence and source delivery
+
+The GUI workflow keeps `upload_artifacts=false` by default. In that mode the
+collector runs with `--reports-only` and uploads only the dedicated `reports/`
+directory: build metadata, legal inventory/texts, checksums and unresolved gaps.
+No executable archive is created/uploaded. The existing explicit opt-in remains
+available only for the later owner-approved package-distribution step.
+
+Use [source/replacement instructions](rebuild-and-replace.md), the checksum-pinned
+[source index](source-index.json), and [release checklist](release-checklist.md).
+These reporting changes need a new native run after owner integration. Current
+passing CI logs establish installed versions; they cannot replace absent native
+inventories or prove corresponding-source/replacement compliance.
+
+For final application source, run this only in the integrated **public** repository
+at the exact commit used by the final binary jobs (never archive the private tree):
+
+```sh
+git archive --format=tar.gz --prefix=MONet-GUI-0.1.0/ RELEASE_COMMIT \
+  gui backend_contract.json backend_contract.schema.json \
+  .github/workflows/gui-native-build-smoke.yml > MONet-GUI-0.1.0-source.tar.gz
+sha256sum MONet-GUI-0.1.0-source.tar.gz
+```
+
+First confirm the public `gui/` tree contains no private tests, fixtures, caches or
+`docs/binary-distribution.md`. Update the **external release-delivery index** with
+the final commit/archive hash and verified native report hashes; the checked-in
+source catalog retains the prepared a649ae51 baseline as historical evidence.
+Keep the final sources, patches, build configuration and notices available with
+the binaries beyond the short Actions artifact retention period.

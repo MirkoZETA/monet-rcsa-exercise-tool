@@ -4,7 +4,7 @@
     "workflow_dispatch": {
       "inputs": {
         "upload_artifacts": {
-          "description": "Upload application packages",
+          "description": "Upload application packages (leave disabled until source/notices/replacement review is complete)",
           "required": false,
           "type": "boolean",
           "default": false
@@ -41,17 +41,29 @@
         {
           "name": "Inspect, probe and archive complete onedir",
           "shell": "pwsh",
-          "run": ".\\.venv-windows-build\\Scripts\\python.exe gui/packaging/collect_native_artifact.py --bundle dist/MONet-GUI --output \"$env:RUNNER_TEMP/monet-artifact\" --arch x86_64 --probe\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\ngit diff --exit-code"
+          "run": ".\\.venv-windows-build\\Scripts\\python.exe gui/packaging/collect_native_artifact.py --bundle dist/MONet-GUI --output \"$env:RUNNER_TEMP/monet-artifact\" --arch x86_64 --probe ${{ !inputs.upload_artifacts && '--reports-only' || '' }}\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\ngit diff --exit-code"
+        },
+        {
+          "name": "Upload application package only when explicitly enabled",
+          "if": "${{ inputs.upload_artifacts }}",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "monet-windows-x86_64",
+            "path": "${{ runner.temp }}/monet-artifact/*.zip\n${{ runner.temp }}/monet-artifact/*.tar.gz\n${{ runner.temp }}/monet-artifact/*.manifest.json\n${{ runner.temp }}/monet-artifact/*.sha256",
+            "if-no-files-found": "error",
+            "retention-days": 7
+          }
         },
         {
           "uses": "actions/upload-artifact@v4",
           "with": {
-            "name": "monet-windows-x86_64",
-            "path": "${{ runner.temp }}/monet-artifact/*",
+            "name": "monet-windows-x86_64-reports",
+            "path": "${{ runner.temp }}/monet-artifact/reports/",
             "if-no-files-found": "error",
             "retention-days": 7
           },
-          "if": "${{ inputs.upload_artifacts }}"
+          "name": "Upload legal inventory and build metadata only",
+          "if": "${{ success() }}"
         }
       ]
     },
@@ -101,17 +113,29 @@
           "env": {
             "MONET_ARCH": "${{ matrix.arch }}"
           },
-          "run": "\"$RUNNER_TEMP/monet-native/venv/bin/python\" gui/packaging/collect_native_artifact.py --bundle \"$RUNNER_TEMP/monet-native/dist/MONet-GUI.app\" --output \"$RUNNER_TEMP/monet-artifact\" --arch \"$MONET_ARCH\" --probe\ngit diff --exit-code"
+          "run": "\"$RUNNER_TEMP/monet-native/venv/bin/python\" gui/packaging/collect_native_artifact.py --bundle \"$RUNNER_TEMP/monet-native/dist/MONet-GUI.app\" --output \"$RUNNER_TEMP/monet-artifact\" --arch \"$MONET_ARCH\" --probe ${{ !inputs.upload_artifacts && '--reports-only' || '' }}\ngit diff --exit-code"
+        },
+        {
+          "name": "Upload application package only when explicitly enabled",
+          "if": "${{ inputs.upload_artifacts }}",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "monet-macos-${{ matrix.arch }}",
+            "path": "${{ runner.temp }}/monet-artifact/*.zip\n${{ runner.temp }}/monet-artifact/*.tar.gz\n${{ runner.temp }}/monet-artifact/*.manifest.json\n${{ runner.temp }}/monet-artifact/*.sha256",
+            "if-no-files-found": "error",
+            "retention-days": 7
+          }
         },
         {
           "uses": "actions/upload-artifact@v4",
           "with": {
-            "name": "monet-macos-${{ matrix.arch }}",
-            "path": "${{ runner.temp }}/monet-artifact/*",
+            "name": "monet-macos-${{ matrix.arch }}-reports",
+            "path": "${{ runner.temp }}/monet-artifact/reports/",
             "if-no-files-found": "error",
             "retention-days": 7
           },
-          "if": "${{ inputs.upload_artifacts }}"
+          "name": "Upload legal inventory and build metadata only",
+          "if": "${{ success() }}"
         }
       ]
     },
@@ -142,17 +166,29 @@
         },
         {
           "name": "Inspect notices, probe and archive complete onedir",
-          "run": "\"$RUNNER_TEMP/monet-native/venv/bin/python\" gui/packaging/collect_native_artifact.py --bundle \"$RUNNER_TEMP/monet-native/dist/MONet-GUI-Linux\" --output \"$RUNNER_TEMP/monet-artifact\" --arch x86_64 --probe\ngit diff --exit-code"
+          "run": "\"$RUNNER_TEMP/monet-native/venv/bin/python\" gui/packaging/collect_native_artifact.py --bundle \"$RUNNER_TEMP/monet-native/dist/MONet-GUI-Linux\" --output \"$RUNNER_TEMP/monet-artifact\" --arch x86_64 --probe ${{ !inputs.upload_artifacts && '--reports-only' || '' }}\ngit diff --exit-code"
+        },
+        {
+          "name": "Upload application package only when explicitly enabled",
+          "if": "${{ inputs.upload_artifacts }}",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "monet-linux-x86_64",
+            "path": "${{ runner.temp }}/monet-artifact/*.zip\n${{ runner.temp }}/monet-artifact/*.tar.gz\n${{ runner.temp }}/monet-artifact/*.manifest.json\n${{ runner.temp }}/monet-artifact/*.sha256",
+            "if-no-files-found": "error",
+            "retention-days": 7
+          }
         },
         {
           "uses": "actions/upload-artifact@v4",
           "with": {
-            "name": "monet-linux-x86_64",
-            "path": "${{ runner.temp }}/monet-artifact/*",
+            "name": "monet-linux-x86_64-reports",
+            "path": "${{ runner.temp }}/monet-artifact/reports/",
             "if-no-files-found": "error",
             "retention-days": 7
           },
-          "if": "${{ inputs.upload_artifacts }}"
+          "name": "Upload legal inventory and build metadata only",
+          "if": "${{ success() }}"
         }
       ]
     }

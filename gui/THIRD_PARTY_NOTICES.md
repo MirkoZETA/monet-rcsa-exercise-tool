@@ -89,3 +89,8 @@ Useful primary guidance: [PyQt licensing](https://www.riverbankcomputing.com/sof
 [Qt obligations](https://www.qt.io/development/open-source-lgpl-obligations),
 [Matplotlib license](https://matplotlib.org/stable/project/license.html),
 [Python license](https://docs.python.org/3/license.html).
+
+Prepared source checksums and library replacement/rebuild instructions accompany
+this document under [packaging/rebuild-and-replace.md](packaging/rebuild-and-replace.md).
+They identify prepared upstream materials and outstanding native evidence; their
+presence does not establish that binary redistribution obligations are complete.
