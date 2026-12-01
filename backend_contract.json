@@ -1,0 +1,1673 @@
+{
+  "schema_version": "monet-contract/1",
+  "backend": {
+    "id": "monet_rcsa_exercise_tool",
+    "release": "0.3.0"
+  },
+  "name": "MONet",
+  "docker": {
+    "image": "ghcr.io/mirkozeta/monet-rcsa-exercise-tool@sha256:f5cb51337be68bd80f968947f0613e461a490dca5f166392842cd0317d452b83"
+  },
+  "description": "MONet production backend v0.3.0: seven topologies, five spectrum allocation algorithms, typed scientific reports and eleven educational plots.",
+  "parameters": [
+    {
+      "id": "network",
+      "label": "Network",
+      "description": "Physical network and its matching traffic demands.",
+      "type": "choice",
+      "position": 0,
+      "default": "germany_14",
+      "choices": [
+        {
+          "id": "germany_14",
+          "label": "Germany (14 nodes)",
+          "token": "Germany-14nodes"
+        },
+        {
+          "id": "spain_21",
+          "label": "Spain (21 nodes)",
+          "token": "Spain-21nodes"
+        },
+        {
+          "id": "usa_14",
+          "label": "USA (14 nodes)",
+          "token": "USA-14nodes"
+        },
+        {
+          "id": "japan_12",
+          "label": "Japan (12 nodes)",
+          "token": "Japan-12nodes"
+        },
+        {
+          "id": "uk_21",
+          "label": "UK (21 nodes)",
+          "token": "UK-21nodes"
+        },
+        {
+          "id": "europe_20",
+          "label": "Europe (20 nodes)",
+          "token": "Europe-20nodes"
+        }
+      ],
+      "required": true,
+      "resource_ref": "topologies"
+    },
+    {
+      "id": "route_set",
+      "label": "Route Set",
+      "description": "Candidate path-generation strategy.",
+      "type": "choice",
+      "position": 1,
+      "default": "shortest",
+      "choices": [
+        {
+          "id": "shortest",
+          "label": "Shortest paths",
+          "token": "1"
+        },
+        {
+          "id": "disjoint",
+          "label": "Disjoint paths",
+          "token": "2"
+        }
+      ],
+      "required": true
+    },
+    {
+      "id": "k",
+      "label": "K",
+      "description": "Maximum number of candidate routes requested per demand.",
+      "type": "integer",
+      "position": 2,
+      "minimum": 1,
+      "default": 3,
+      "required": true
+    },
+    {
+      "id": "route_ordering",
+      "label": "Route Ordering",
+      "description": "Order in which candidate routes are considered.",
+      "type": "choice",
+      "position": 3,
+      "default": "shortest_first",
+      "choices": [
+        {
+          "id": "shortest_first",
+          "label": "Shortest first",
+          "token": "1"
+        },
+        {
+          "id": "longest_first",
+          "label": "Longest first",
+          "token": "2"
+        },
+        {
+          "id": "least_loaded_first",
+          "label": "Least loaded first",
+          "token": "3"
+        },
+        {
+          "id": "most_loaded_first",
+          "label": "Most loaded first",
+          "token": "4"
+        }
+      ],
+      "required": true
+    },
+    {
+      "id": "bitrate_set",
+      "label": "Bitrate Set",
+      "description": "Allowed optical bitrate candidates.",
+      "type": "choice",
+      "position": 4,
+      "default": "all",
+      "choices": [
+        {
+          "id": "all",
+          "label": "All bitrates",
+          "token": "1"
+        },
+        {
+          "id": "low",
+          "label": "Low bitrates",
+          "token": "2"
+        },
+        {
+          "id": "high",
+          "label": "High bitrates",
+          "token": "3"
+        }
+      ],
+      "required": true
+    },
+    {
+      "id": "spectrum_allocation",
+      "label": "Spectrum Allocation",
+      "description": "Available spectrum-assignment algorithm.",
+      "type": "choice",
+      "position": 5,
+      "default": "first_fit",
+      "editable": true,
+      "choices": [
+        {
+          "id": "first_fit",
+          "label": "First Fit",
+          "token": "1"
+        },
+        {
+          "id": "best_fit",
+          "label": "Best Fit",
+          "token": "2"
+        },
+        {
+          "id": "random_fit",
+          "label": "Random Fit",
+          "token": "3"
+        },
+        {
+          "id": "least_used",
+          "label": "Least Used",
+          "token": "4"
+        },
+        {
+          "id": "most_used",
+          "label": "Most Used",
+          "token": "5"
+        }
+      ],
+      "required": true
+    },
+    {
+      "id": "output_folder",
+      "label": "Output Folder",
+      "description": "GUI-managed output location in the container; never entered by the student.",
+      "type": "runtime_path",
+      "position": 6,
+      "visible": false,
+      "required": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "summary",
+      "path": "summary.txt",
+      "format": "text",
+      "schema_version": "monet-reports/0.3.0"
+    },
+    {
+      "id": "connections",
+      "path": "connections.csv",
+      "format": "csv",
+      "key": [
+        "report_period",
+        "connection_id"
+      ],
+      "schema_version": "monet-reports/0.3.0",
+      "mapping": {
+        "version": "monet-fields/1",
+        "profile": "monet-csv/0.3.0",
+        "fields": [
+          {
+            "id": "report_period",
+            "column": "report_period",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported report_period",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "connection_id",
+            "column": "connection_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported connection_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_id",
+            "column": "src_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_id",
+            "column": "dst_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_label",
+            "column": "src_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_label",
+            "column": "dst_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "bitrate_gbps",
+            "column": "bitrate_gbps",
+            "type": "decimal",
+            "unit": "Gbps",
+            "description": "Backend v0.3.0 reported bitrate_gbps",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "is_protected",
+            "column": "is_protected",
+            "type": "boolean",
+            "unit": "",
+            "description": "Backend v0.3.0 reported is_protected",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "sla_level",
+            "column": "sla_level",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported sla_level",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "is_sla_compliant",
+            "column": "is_sla_compliant",
+            "type": "boolean",
+            "unit": "",
+            "description": "Backend v0.3.0 reported is_sla_compliant",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "mirror_connection_id",
+            "column": "mirror_connection_id",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported mirror_connection_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "established_time",
+            "column": "established_time",
+            "type": "decimal",
+            "unit": "",
+            "description": "Backend v0.3.0 reported established_time",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "lightpaths",
+      "path": "lightpaths.csv",
+      "format": "csv",
+      "schema_version": "monet-reports/0.3.0",
+      "mapping": {
+        "version": "monet-fields/1",
+        "profile": "monet-csv/0.3.0",
+        "fields": [
+          {
+            "id": "report_period",
+            "column": "report_period",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported report_period",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "connection_id",
+            "column": "connection_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported connection_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_id",
+            "column": "src_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_id",
+            "column": "dst_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_label",
+            "column": "src_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_label",
+            "column": "dst_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "lp_type",
+            "column": "lp_type",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported lp_type",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "is_active",
+            "column": "is_active",
+            "type": "boolean",
+            "unit": "",
+            "description": "Backend v0.3.0 reported is_active",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "operational_state",
+            "column": "operational_state",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported operational_state",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "is_feasible",
+            "column": "is_feasible",
+            "type": "boolean",
+            "unit": "",
+            "description": "Backend v0.3.0 reported is_feasible",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "bitrate_gbps",
+            "column": "bitrate_gbps",
+            "type": "decimal",
+            "unit": "Gbps",
+            "description": "Backend v0.3.0 reported bitrate_gbps",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "mod_format",
+            "column": "mod_format",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported mod_format",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "central_frequency_thz",
+            "column": "central_frequency_thz",
+            "type": "decimal",
+            "unit": "THz",
+            "description": "Backend v0.3.0 reported central_frequency_thz",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "bandwidth_ghz",
+            "column": "bandwidth_ghz",
+            "type": "decimal",
+            "unit": "GHz",
+            "description": "Backend v0.3.0 reported bandwidth_ghz",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "num_slots",
+            "column": "num_slots",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported num_slots",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "band",
+            "column": "band",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported band",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "num_hops",
+            "column": "num_hops",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported num_hops",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "power_signal_w",
+            "column": "power_signal_w",
+            "type": "decimal",
+            "unit": "W",
+            "description": "Backend v0.3.0 reported power_signal_w",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "power_ase_w",
+            "column": "power_ase_w",
+            "type": "decimal",
+            "unit": "W",
+            "description": "Backend v0.3.0 reported power_ase_w",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "power_nli_w",
+            "column": "power_nli_w",
+            "type": "decimal",
+            "unit": "W",
+            "description": "Backend v0.3.0 reported power_nli_w",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "gsnr_db",
+            "column": "gsnr_db",
+            "type": "decimal",
+            "unit": "dB",
+            "description": "Backend v0.3.0 reported gsnr_db",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "gsnr_raw_db",
+            "column": "gsnr_raw_db",
+            "type": "decimal",
+            "unit": "dB",
+            "description": "Backend v0.3.0 reported gsnr_raw_db",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "processed_margin",
+            "column": "gsnr_margin_db",
+            "type": "decimal",
+            "unit": "dB",
+            "description": "Backend v0.3.0 reported gsnr_margin_db",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "gsnr_operational_margin_db",
+            "column": "gsnr_operational_margin_db",
+            "type": "decimal",
+            "unit": "dB",
+            "description": "Backend v0.3.0 reported gsnr_operational_margin_db",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "route_length_km",
+            "column": "route_length_km",
+            "type": "decimal",
+            "unit": "km",
+            "description": "Backend v0.3.0 reported route_length_km",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "is_allocated_in_p2p",
+            "column": "is_allocated_in_p2p",
+            "type": "boolean",
+            "unit": "",
+            "description": "Backend v0.3.0 reported is_allocated_in_p2p",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "asociated_p2p_id",
+            "column": "asociated_p2p_id",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported asociated_p2p_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "link_ids",
+            "column": "link_ids",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported link_ids",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "fiber_indices_per_link",
+            "column": "fiber_indices_per_link",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported fiber_indices_per_link",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "core_indices_per_link",
+            "column": "core_indices_per_link",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported core_indices_per_link",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "mode_indices_per_link",
+            "column": "mode_indices_per_link",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported mode_indices_per_link",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "links",
+      "path": "links.csv",
+      "format": "csv",
+      "key": [
+        "report_period",
+        "link_id"
+      ],
+      "schema_version": "monet-reports/0.3.0",
+      "mapping": {
+        "version": "monet-fields/1",
+        "profile": "monet-csv/0.3.0",
+        "fields": [
+          {
+            "id": "report_period",
+            "column": "report_period",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported report_period",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "link_id",
+            "column": "link_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported link_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_id",
+            "column": "src_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_id",
+            "column": "dst_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_label",
+            "column": "src_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_label",
+            "column": "dst_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "length_km",
+            "column": "length_km",
+            "type": "decimal",
+            "unit": "km",
+            "description": "Backend v0.3.0 reported length_km",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "num_spans",
+            "column": "num_spans",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported num_spans",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "num_fibers",
+            "column": "num_fibers",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported num_fibers",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "num_active_fibers",
+            "column": "num_active_fibers",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported num_active_fibers",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "operational_state",
+            "column": "operational_state",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported operational_state",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "utilization_pct",
+            "column": "utilization_pct",
+            "type": "decimal",
+            "unit": "%",
+            "description": "Backend v0.3.0 reported utilization_pct",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "average_utilization_pct",
+            "column": "average_utilization_pct",
+            "type": "decimal",
+            "unit": "%",
+            "description": "Backend v0.3.0 reported average_utilization_pct",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fibers",
+      "path": "fibers.csv",
+      "format": "csv",
+      "schema_version": "monet-reports/0.3.0",
+      "mapping": {
+        "version": "monet-fields/1",
+        "profile": "monet-csv/0.3.0",
+        "fields": [
+          {
+            "id": "report_period",
+            "column": "report_period",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported report_period",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "link_id",
+            "column": "link_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported link_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_id",
+            "column": "src_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_id",
+            "column": "dst_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_label",
+            "column": "src_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_label",
+            "column": "dst_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "length_km",
+            "column": "length_km",
+            "type": "decimal",
+            "unit": "km",
+            "description": "Backend v0.3.0 reported length_km",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "fiber_idx",
+            "column": "fiber_idx",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported fiber_idx",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "fiber_type",
+            "column": "fiber_type",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported fiber_type",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dedicated_to_p2p",
+            "column": "dedicated_to_p2p",
+            "type": "boolean",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dedicated_to_p2p",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "operational_state",
+            "column": "operational_state",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported operational_state",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "utilization_pct",
+            "column": "utilization_pct",
+            "type": "decimal",
+            "unit": "%",
+            "description": "Backend v0.3.0 reported utilization_pct",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "carried_traffic_gbps",
+            "column": "carried_traffic_gbps",
+            "type": "decimal",
+            "unit": "Gbps",
+            "description": "Backend v0.3.0 reported carried_traffic_gbps",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "avg_gsnr_db",
+            "column": "avg_gsnr_db",
+            "type": "decimal",
+            "unit": "dB",
+            "description": "Backend v0.3.0 reported avg_gsnr_db",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "demands",
+      "path": "demands.csv",
+      "format": "csv",
+      "key": [
+        "report_period",
+        "src_id",
+        "dst_id"
+      ],
+      "schema_version": "monet-reports/0.3.0",
+      "mapping": {
+        "version": "monet-fields/1",
+        "profile": "monet-csv/0.3.0",
+        "fields": [
+          {
+            "id": "report_period",
+            "column": "report_period",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported report_period",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "id",
+            "column": "id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_id",
+            "column": "src_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_id",
+            "column": "dst_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_label",
+            "column": "src_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_label",
+            "column": "dst_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "required_capacity_gbps",
+            "column": "required_capacity_gbps",
+            "type": "decimal",
+            "unit": "Gbps",
+            "description": "Backend v0.3.0 reported required_capacity_gbps",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "allocated_capacity_gbps",
+            "column": "allocated_capacity_gbps",
+            "type": "decimal",
+            "unit": "Gbps",
+            "description": "Backend v0.3.0 reported allocated_capacity_gbps",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "underprovisioned_capacity_gbps",
+            "column": "underprovisioned_capacity_gbps",
+            "type": "decimal",
+            "unit": "Gbps",
+            "description": "Backend v0.3.0 reported underprovisioned_capacity_gbps",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "is_provisioned",
+            "column": "is_provisioned",
+            "type": "boolean",
+            "unit": "",
+            "description": "Backend v0.3.0 reported is_provisioned",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "nodes",
+      "path": "nodes.csv",
+      "format": "csv",
+      "key": [
+        "report_period",
+        "node_id"
+      ],
+      "schema_version": "monet-reports/0.3.0",
+      "mapping": {
+        "version": "monet-fields/1",
+        "profile": "monet-csv/0.3.0",
+        "fields": [
+          {
+            "id": "report_period",
+            "column": "report_period",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported report_period",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "node_id",
+            "column": "node_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported node_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "label",
+            "column": "label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "degree",
+            "column": "degree",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported degree",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "out_fibers",
+            "column": "out_fibers",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported out_fibers",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "in_fibers",
+            "column": "in_fibers",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported in_fibers",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "trx_count",
+            "column": "trx_count",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported trx_count",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "wss_count",
+            "column": "wss_count",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported wss_count",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "mux_demux_count",
+            "column": "mux_demux_count",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported mux_demux_count",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "operational_state",
+            "column": "operational_state",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported operational_state",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "devices",
+      "path": "devices.csv",
+      "format": "csv",
+      "schema_version": "monet-reports/0.3.0",
+      "mapping": {
+        "version": "monet-fields/1",
+        "profile": "monet-csv/0.3.0",
+        "fields": [
+          {
+            "id": "report_period",
+            "column": "report_period",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported report_period",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "device",
+            "column": "device",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported device",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "band",
+            "column": "band",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported band",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "count",
+            "column": "count",
+            "type": "decimal",
+            "unit": "",
+            "description": "Backend v0.3.0 reported count",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "p2ps",
+      "path": "p2ps.csv",
+      "format": "csv",
+      "schema_version": "monet-reports/0.3.0",
+      "mapping": {
+        "version": "monet-fields/1",
+        "profile": "monet-csv/0.3.0",
+        "fields": [
+          {
+            "id": "report_period",
+            "column": "report_period",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported report_period",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "id",
+            "column": "id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_id",
+            "column": "src_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_id",
+            "column": "dst_id",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "src_label",
+            "column": "src_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported src_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "dst_label",
+            "column": "dst_label",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported dst_label",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "carried_traffic_gbps",
+            "column": "carried_traffic_gbps",
+            "type": "decimal",
+            "unit": "Gbps",
+            "description": "Backend v0.3.0 reported carried_traffic_gbps",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "utilization_pct",
+            "column": "utilization_pct",
+            "type": "decimal",
+            "unit": "%",
+            "description": "Backend v0.3.0 reported utilization_pct",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "mirror_p2p_id",
+            "column": "mirror_p2p_id",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported mirror_p2p_id",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "precomputed_capacity_gbps",
+            "column": "precomputed_capacity_gbps",
+            "type": "decimal",
+            "unit": "Gbps",
+            "description": "Backend v0.3.0 reported precomputed_capacity_gbps",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "precomputed_bit_rate_gbps",
+            "column": "precomputed_bit_rate_gbps",
+            "type": "decimal",
+            "unit": "Gbps",
+            "description": "Backend v0.3.0 reported precomputed_bit_rate_gbps",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          },
+          {
+            "id": "precomputed_mod_format",
+            "column": "precomputed_mod_format",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported precomputed_mod_format",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "link_indices",
+            "column": "link_indices",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported link_indices",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "fiber_indices",
+            "column": "fiber_indices",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported fiber_indices",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "node_devices",
+      "path": "nodes/devices_node_*.csv",
+      "format": "csv",
+      "schema_version": "monet-reports/0.3.0",
+      "mapping": {
+        "version": "monet-fields/1",
+        "profile": "monet-csv/0.3.0",
+        "fields": [
+          {
+            "id": "report_period",
+            "column": "report_period",
+            "type": "integer",
+            "unit": "",
+            "description": "Backend v0.3.0 reported report_period",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "device",
+            "column": "device",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported device",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "band",
+            "column": "band",
+            "type": "string",
+            "unit": "",
+            "description": "Backend v0.3.0 reported band",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0"
+          },
+          {
+            "id": "count",
+            "column": "count",
+            "type": "decimal",
+            "unit": "",
+            "description": "Backend v0.3.0 reported count",
+            "required": true,
+            "semantic_version": "monet-backend/0.3.0",
+            "missing_tokens": [
+              "",
+              "N/A"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "plots": [
+    {
+      "id": "link_utilization_box",
+      "title": "Directional link utilization distribution",
+      "type": "box",
+      "source": "links",
+      "x": "link_id",
+      "y": "utilization_pct",
+      "unit": "%",
+      "compare": "by_run",
+      "presentation": {
+        "figure_title": "Directional link utilization distribution",
+        "x_label": "Simulation",
+        "y_label": "Link utilization (%)",
+        "unit": "%",
+        "legend_labels": [
+          "Box: Q1–Q3",
+          "Median",
+          "Whiskers: 1.5×IQR",
+          "Outliers"
+        ],
+        "show_grid": true
+      }
+    },
+    {
+      "id": "fiber_utilization_box",
+      "presentation": {
+        "figure_title": "Fiber Utilization Distribution",
+        "x_label": "Simulation",
+        "y_label": "Fiber utilization (%)",
+        "unit": "%",
+        "legend_labels": [
+          "Box: Q1–Q3",
+          "Median",
+          "Whiskers: 1.5×IQR",
+          "Outliers"
+        ],
+        "show_grid": true,
+        "population_text": "Observations: directional link × fiber index."
+      }
+    },
+    {
+      "id": "demand_capacity_tbps",
+      "presentation": {
+        "figure_title": "Satisfied vs underprovisioned requested capacity",
+        "x_label": "Simulation",
+        "y_label": "Directional-demand capacity (Tbps)",
+        "unit": "Tbps",
+        "legend_labels": [
+          "Satisfied requested",
+          "Underprovisioned"
+        ],
+        "show_grid": true
+      }
+    },
+    {
+      "id": "demand_capacity_percent",
+      "presentation": {
+        "figure_title": "Satisfied vs underprovisioned requested capacity",
+        "x_label": "Simulation",
+        "y_label": "Share of requested directional-demand capacity (%)",
+        "unit": "%",
+        "legend_labels": [
+          "Satisfied requested",
+          "Underprovisioned"
+        ],
+        "show_grid": true
+      }
+    },
+    {
+      "id": "demand_difference_gbps",
+      "presentation": {
+        "figure_title": "Allocated − required per directional demand",
+        "x_label": "Simulation",
+        "y_label": "Allocated − required (Gbps)",
+        "unit": "Gbps",
+        "legend_labels": [
+          "Box: Q1–Q3",
+          "Median",
+          "Whiskers: 1.5×IQR",
+          "Outliers"
+        ],
+        "show_grid": true
+      }
+    },
+    {
+      "id": "demand_difference_percent",
+      "presentation": {
+        "figure_title": "Allocated − required per directional demand",
+        "x_label": "Simulation",
+        "y_label": "Allocated − required (%)",
+        "unit": "%",
+        "legend_labels": [
+          "Box: Q1–Q3",
+          "Median",
+          "Whiskers: 1.5×IQR",
+          "Outliers"
+        ],
+        "show_grid": true,
+        "percentage_text": "Difference (%) = 100 × (allocated − required) / required, per directional demand; zero-required demands omitted."
+      }
+    },
+    {
+      "id": "lightpath_bitrate_groups",
+      "presentation": {
+        "figure_title": "Provisioned Working Lightpaths by Bitrate",
+        "x_label": "Simulation",
+        "y_label": "Number of provisioned working lightpaths",
+        "unit": "Gbps",
+        "legend_labels": [
+          "[100, 200) Gbps",
+          "[200, 350) Gbps",
+          "[350, 500) Gbps",
+          "[500, 600] Gbps"
+        ],
+        "show_grid": true,
+        "population_text": "Counts: valid in-range working lightpaths; inactive included, backups excluded."
+      }
+    },
+    {
+      "id": "lightpath_length",
+      "presentation": {
+        "figure_title": "Path Length Distribution",
+        "x_label": "Simulation",
+        "y_label": "Route length (km)",
+        "unit": "km",
+        "legend_labels": [
+          "Box: Q1–Q3",
+          "Median",
+          "Whiskers: 1.5×IQR",
+          "Outliers"
+        ],
+        "show_grid": true,
+        "population_text": "Valid metric observations: working lightpaths; inactive included, backups excluded."
+      }
+    },
+    {
+      "id": "lightpath_gsnr",
+      "presentation": {
+        "figure_title": "GSNR Distribution",
+        "x_label": "Simulation",
+        "y_label": "GSNR (dB)",
+        "unit": "dB",
+        "legend_labels": {
+          "density": "Relative density",
+          "median": "Median",
+          "extrema": "Observed min–max",
+          "fallback": "Median fallback"
+        },
+        "show_grid": true,
+        "population_text": "Valid metric observations: working lightpaths; inactive included, backups excluded.",
+        "density_text": "Width: relative density within each simulation;\nnot sample count."
+      }
+    },
+    {
+      "id": "lightpath_margin",
+      "presentation": {
+        "figure_title": "Operational GSNR Margin Distribution",
+        "x_label": "Simulation",
+        "y_label": "Operational GSNR margin (dB)",
+        "unit": "dB",
+        "legend_labels": {
+          "density": "Relative density",
+          "median": "Median",
+          "extrema": "Observed min–max",
+          "fallback": "Median fallback",
+          "zero_margin": "Zero reported margin"
+        },
+        "show_grid": true,
+        "population_text": "Valid metric observations: working lightpaths; inactive included, backups excluded.",
+        "density_text": "Width: relative density within each simulation;\nnot sample count."
+      }
+    },
+    {
+      "id": "lightpath_efficiency",
+      "presentation": {
+        "figure_title": "Allocated Spectrum Efficiency Distribution",
+        "x_label": "Simulation",
+        "y_label": "Allocated Spectrum Efficiency (bit/s/Hz)",
+        "unit": "bit/s/Hz",
+        "legend_labels": [
+          "Box: Q1–Q3",
+          "Median",
+          "Whiskers: 1.5×IQR",
+          "Outliers"
+        ],
+        "show_grid": true,
+        "population_text": "Valid metric observations: working lightpaths; inactive included, backups excluded."
+      }
+    }
+  ],
+  "resources": {
+    "topologies": [
+      {
+        "id": "germany_14",
+        "backend_path": "resources/topologies/Germany-14nodes.json",
+        "format": "monet-topology/1"
+      },
+      {
+        "id": "spain_21",
+        "backend_path": "resources/topologies/Spain-21nodes.json",
+        "format": "monet-topology/1"
+      },
+      {
+        "id": "usa_14",
+        "backend_path": "resources/topologies/USA-14nodes.json",
+        "format": "monet-topology/1"
+      },
+      {
+        "id": "japan_12",
+        "backend_path": "resources/topologies/Japan-12nodes.json",
+        "format": "monet-topology/1"
+      },
+      {
+        "id": "uk_21",
+        "backend_path": "resources/topologies/UK-21nodes.json",
+        "format": "monet-topology/1"
+      },
+      {
+        "id": "europe_20",
+        "backend_path": "resources/topologies/Europe-20nodes.json",
+        "format": "monet-topology/1"
+      }
+    ]
+  },
+  "result_profile": "monet-reports/0.3.0"
+}

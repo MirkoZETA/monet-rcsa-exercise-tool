@@ -1,0 +1,148 @@
+{
+  "name": "GUI native build smoke",
+  "on": {
+    "workflow_dispatch": {}
+  },
+  "permissions": {
+    "contents": "read"
+  },
+  "jobs": {
+    "windows": {
+      "runs-on": "windows-2025",
+      "timeout-minutes": 30,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-python@v5",
+          "with": {
+            "python-version": "3.12",
+            "architecture": "x64"
+          }
+        },
+        {
+          "name": "Build existing Windows recipe",
+          "shell": "pwsh",
+          "run": "./gui/packaging/build_windows.ps1 -PythonExe (Get-Command python).Source\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"
+        },
+        {
+          "name": "Inspect, probe and archive complete onedir",
+          "shell": "pwsh",
+          "run": ".\\.venv-windows-build\\Scripts\\python.exe gui/packaging/collect_native_artifact.py --bundle dist/MONet-GUI --output \"$env:RUNNER_TEMP/monet-artifact\" --arch x86_64 --probe\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\ngit diff --exit-code"
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "monet-windows-x86_64",
+            "path": "${{ runner.temp }}/monet-artifact/*",
+            "if-no-files-found": "error",
+            "retention-days": 7
+          }
+        }
+      ]
+    },
+    "macos": {
+      "strategy": {
+        "fail-fast": false,
+        "matrix": {
+          "include": [
+            {
+              "runner": "macos-15",
+              "arch": "arm64",
+              "python_arch": "arm64"
+            },
+            {
+              "runner": "macos-15-intel",
+              "arch": "x86_64",
+              "python_arch": "x64"
+            }
+          ]
+        }
+      },
+      "runs-on": "${{ matrix.runner }}",
+      "timeout-minutes": 30,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-python@v5",
+          "with": {
+            "python-version": "3.12",
+            "architecture": "${{ matrix.python_arch }}"
+          }
+        },
+        {
+          "name": "Build native macOS app",
+          "env": {
+            "MONET_ARCH": "${{ matrix.arch }}"
+          },
+          "run": "python gui/packaging/build_macos.py --arch \"$MONET_ARCH\" --output \"$RUNNER_TEMP/monet-native\""
+        },
+        {
+          "name": "Inspect signature, probe and preserve app bundle",
+          "env": {
+            "MONET_ARCH": "${{ matrix.arch }}"
+          },
+          "run": "\"$RUNNER_TEMP/monet-native/venv/bin/python\" gui/packaging/collect_native_artifact.py --bundle \"$RUNNER_TEMP/monet-native/dist/MONet-GUI.app\" --output \"$RUNNER_TEMP/monet-artifact\" --arch \"$MONET_ARCH\" --probe\ngit diff --exit-code"
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "monet-macos-${{ matrix.arch }}",
+            "path": "${{ runner.temp }}/monet-artifact/*",
+            "if-no-files-found": "error",
+            "retention-days": 7
+          }
+        }
+      ]
+    },
+    "linux": {
+      "runs-on": "ubuntu-24.04",
+      "timeout-minutes": 30,
+      "steps": [
+        {
+          "uses": "actions/checkout@v4",
+          "with": {
+            "persist-credentials": false
+          }
+        },
+        {
+          "uses": "actions/setup-python@v5",
+          "with": {
+            "python-version": "3.12",
+            "architecture": "x64"
+          }
+        },
+        {
+          "name": "Existing Qt platform prerequisites",
+          "run": "sudo apt-get update\nsudo apt-get install --no-install-recommends -y libegl1 libxcb-cursor0 libxkbcommon-x11-0"
+        },
+        {
+          "name": "Build native Linux onedir",
+          "run": "python gui/packaging/build_linux.py --output \"$RUNNER_TEMP/monet-native\""
+        },
+        {
+          "name": "Inspect notices, probe and archive complete onedir",
+          "run": "\"$RUNNER_TEMP/monet-native/venv/bin/python\" gui/packaging/collect_native_artifact.py --bundle \"$RUNNER_TEMP/monet-native/dist/MONet-GUI-Linux\" --output \"$RUNNER_TEMP/monet-artifact\" --arch x86_64 --probe\ngit diff --exit-code"
+        },
+        {
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "monet-linux-x86_64",
+            "path": "${{ runner.temp }}/monet-artifact/*",
+            "if-no-files-found": "error",
+            "retention-days": 7
+          }
+        }
+      ]
+    }
+  }
+}

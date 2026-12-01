@@ -1,0 +1,290 @@
+"""Contract-driven parameter display and editing of session-only appearance."""
+
+import json
+import unicodedata
+from dataclasses import replace
+
+from PyQt6.QtCore import QItemSelectionModel, QSignalBlocker, Qt, pyqtSignal
+from PyQt6.QtGui import QColor
+from PyQt6.QtWidgets import (
+    QAbstractItemView, QColorDialog, QHeaderView,
+    QTableWidget, QTableWidgetItem,
+)
+
+from monet_gui.application.active_runs import ActiveRuns, RunAppearance
+from monet_gui.application.simulation_config import parameter_order
+from monet_gui.application.saved_runs import SavedRun
+from monet_gui.application.simulation_jobs import SimulationJob
+from monet_gui.backend_contract import BackendContract
+
+
+def _parameter_display(run: SavedRun, parameter: dict, contract: BackendContract) -> tuple[str, str]:
+    identifier = parameter["id"]
+    selections = run.metadata.get("parameter_selections")
+    has_selection = isinstance(selections, dict) and identifier in selections
+    recorded = run.metadata.get("parameters", {})
+    values = selections if has_selection else recorded
+    if identifier not in values:
+        return "—", "Not recorded; no current default has been substituted."
+    value = values[identifier]
+    text = str(value)
+    if parameter["type"] != "choice":
+        return text, "Recorded value."
+
+    # Historical tokens/IDs may have different meanings. Never infer a backend
+    # version or interpret a positional argument using today's parameter order.
+    if run.metadata.get("backend_image") == contract.docker_image:
+        field = "id" if has_selection else "token"
+        for choice in parameter["choices"]:
+            if value == choice[field]:
+                if has_selection and identifier in recorded and recorded[identifier] != choice["token"]:
+                    break
+                return choice["label"], f"Recorded {field}: {value}; mapped using the current contract."
+    return text, "Raw recorded value; its choice label could not be reliably mapped with the current contract."
+
+
+class ActiveRunsTable(QTableWidget):
+    name_validation_message = pyqtSignal(str)
+    rows_changed = pyqtSignal()
+
+    def __init__(self, active_runs: ActiveRuns, contract: BackendContract, parent=None, *, job_manager=None):
+        super().__init__(parent)
+        self.active_runs = active_runs
+        self.contract = contract
+        self.job_manager = job_manager
+        self._keys = ()
+        self._order = []
+        self._job_appearances = {}
+        self._registered_jobs = set()
+        self._hidden_jobs = set()
+        self._job_states = {}
+        self.parameters = [p for p in sorted(contract.parameters, key=parameter_order)
+                           if p["type"] != "runtime_path" and p.get("visible", True)]
+        self._rows: tuple[SavedRun | SimulationJob, ...] = ()
+        self.setColumnCount(4 + len(self.parameters))
+        self.setHorizontalHeaderLabels(["View", "Color", "Display Name", "Status"]
+                                       + [p["label"] for p in self.parameters])
+        self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked
+                             | QAbstractItemView.EditTrigger.EditKeyPressed)
+        self.setSortingEnabled(False)
+        self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.setMinimumHeight(80)
+        self.setColumnWidth(0, 65)
+        self.setColumnWidth(1, 90)
+        self.setColumnWidth(2, 200)
+        self.setColumnWidth(3, 100)
+        for column, parameter in enumerate(self.parameters, start=4):
+            self.horizontalHeaderItem(column).setToolTip(parameter["description"])
+            self.setColumnWidth(column, 150)
+        self.itemChanged.connect(self._edit_item)
+        self.cellDoubleClicked.connect(self._choose_color)
+        active_runs.changed.connect(self.refresh)
+        if job_manager is not None:
+            job_manager.job_added.connect(lambda _: self.refresh())
+            job_manager.job_changed.connect(self._job_changed)
+        self.refresh()
+
+    def _job_changed(self, key, job):
+        state = (job.status, job.phase, job.message)
+        if self._job_states.get(key) != state:
+            self._job_states[key] = state
+            self.refresh()
+
+    @staticmethod
+    def _name_key(name):
+        return unicodedata.normalize("NFKC", name.strip()).casefold()
+
+    def validate_name(self, name, *, run=None, job_id=None):
+        name = self.active_runs.validate_display_name(name, run)
+        if any(key != job_id and key not in self._registered_jobs
+               and key not in self._hidden_jobs
+               and self._name_key(appearance.display_name) == self._name_key(name)
+               for key, appearance in self._job_appearances.items()):
+            raise ValueError("That Display Name is already in the simulation list. Choose a unique name.")
+        return name
+
+    def unique_name(self, base, *, job_id=None):
+        name, number = base, 2
+        while True:
+            try:
+                return self.validate_name(name, job_id=job_id)
+            except ValueError:
+                name = f"{base} ({number})"
+                number += 1
+
+    def job_appearance(self, job_id):
+        return self._job_appearances[job_id]
+
+    def _entries(self):
+        jobs = self.job_manager.jobs if self.job_manager is not None else ()
+        for job in jobs:
+            if job.job_id not in self._job_appearances:
+                used = {self.active_runs.appearance(run).color for run in self.active_runs.runs}
+                used.update(a.color for key, a in self._job_appearances.items()
+                            if key not in self._hidden_jobs and key not in self._registered_jobs)
+                color = next((c for c in self.active_runs.PALETTE if c not in used),
+                             self.active_runs.PALETTE[len(self._job_appearances) % len(self.active_runs.PALETTE)])
+                self._job_appearances[job.job_id] = RunAppearance(
+                    self.unique_name(f"Simulation {len(self._job_appearances) + 1}"), color, False)
+        owners = {job.saved_result.directory: job.job_id for job in jobs if job.saved_result is not None}
+        entries = {}
+        for run in self.active_runs.runs:
+            key = owners.get(run.directory, run.directory)
+            entries[key] = run
+            if key in self._job_appearances:
+                self._registered_jobs.add(key)
+                self._hidden_jobs.discard(key)
+        for job in jobs:
+            if job.job_id not in self._registered_jobs and job.job_id not in self._hidden_jobs:
+                entries[job.job_id] = job
+        self._order.extend(key for key in entries if key not in self._order)
+        return [(key, entries[key]) for key in self._order if key in entries]
+
+    def remove_selected(self):
+        for index in self.selectionModel().selectedRows():
+            row = self._rows[index.row()]
+            if isinstance(row, SavedRun):
+                # Defer model notifications until the selection has been captured.
+                continue
+            if row.status == 'Failed':
+                self._hidden_jobs.add(row.job_id)
+        runs = self.selected_runs()
+        for run in runs:
+            self.active_runs.remove(run)
+        self.refresh()
+
+    def can_remove_selected(self):
+        return any(isinstance(self._rows[i.row()], SavedRun)
+                   or self._rows[i.row()].status == 'Failed'
+                   for i in self.selectionModel().selectedRows())
+
+    def selected_runs(self) -> list[SavedRun]:
+        return [self._rows[index.row()] for index in self.selectionModel().selectedRows()
+                if isinstance(self._rows[index.row()], SavedRun)]
+
+    def _cell(self, row: int, column: int, text: str, flags, tooltip: str = "") -> QTableWidgetItem:
+        item = self.item(row, column)
+        if item is None:
+            item = QTableWidgetItem()
+            self.setItem(row, column, item)
+        if item.text() != text:
+            item.setText(text)
+        if item.flags() != flags:
+            item.setFlags(flags)
+        if item.toolTip() != tooltip:
+            item.setToolTip(tooltip)
+        return item
+
+    def refresh(self) -> None:
+        selected = {self._keys[index.row()] for index in self.selectionModel().selectedRows()}
+        entries = self._entries()
+        with QSignalBlocker(self):
+            keys = {key for key, _ in entries}
+            for row in reversed(range(len(self._keys))):
+                if self._keys[row] not in keys:
+                    self.removeRow(row)
+            while self.rowCount() < len(entries):
+                self.insertRow(self.rowCount())
+            self._keys = tuple(key for key, _ in entries)
+            self._rows = tuple(entry for _, entry in entries)
+            self.clearSelection()
+            flags = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+            for row, run in enumerate(self._rows):
+                key = self._keys[row]
+                if not isinstance(run, SavedRun):
+                    appearance = self._job_appearances[key]
+                    visible = self._cell(row, 0, "", Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable,
+                                         "Available after successful completion.")
+                    visible.setCheckState(Qt.CheckState.Unchecked)
+                    color = self._cell(row, 1, appearance.color, flags,
+                                       "Double-click to choose a simulation color.")
+                    background = QColor(appearance.color)
+                    color.setBackground(background)
+                    color.setForeground(QColor("black" if background.lightness() > 128 else "white"))
+                    self._cell(row, 2, appearance.display_name, flags | Qt.ItemFlag.ItemIsEditable)
+                    self._cell(row, 3, run.status, flags, f"{run.phase}\n{run.message}")
+                    for column, parameter in enumerate(self.parameters, start=4):
+                        value = run.configuration.get(parameter['id'], '—')
+                        text = next((choice['label'] for choice in parameter.get('choices', [])
+                                     if choice['id'] == value), str(value))
+                        self._cell(row, column, text, flags)
+                    if key in selected:
+                        self.selectionModel().select(self.model().index(row, 0),
+                                                     QItemSelectionModel.SelectionFlag.Select
+                                                     | QItemSelectionModel.SelectionFlag.Rows)
+                    continue
+                appearance = self.active_runs.appearance(run)
+                visible = self._cell(row, 0, "", flags | Qt.ItemFlag.ItemIsUserCheckable)
+                visible.setCheckState(Qt.CheckState.Checked if appearance.visible else Qt.CheckState.Unchecked)
+                color = self._cell(row, 1, appearance.color, flags,
+                                   "Double-click to choose a simulation color.")
+                background = QColor(appearance.color)
+                color.setBackground(background)
+                color.setForeground(QColor("black" if background.lightness() > 128 else "white"))
+                details = _recorded_parameters(run)
+                self._cell(row, 2, appearance.display_name, flags | Qt.ItemFlag.ItemIsEditable,
+                           f"Run ID: {run.run_id}\nCreated: {run.created_at}\n{run.directory}\n{details}")
+                self._cell(row, 3, "Completed", flags)
+                for column, parameter in enumerate(self.parameters, start=4):
+                    text, tooltip = _parameter_display(run, parameter, self.contract)
+                    self._cell(row, column, text, flags, tooltip)
+                if key in selected:
+                    self.selectionModel().select(self.model().index(row, 0),
+                                                 QItemSelectionModel.SelectionFlag.Select
+                                                 | QItemSelectionModel.SelectionFlag.Rows)
+        self.itemSelectionChanged.emit()
+        self.rows_changed.emit()
+
+    def _edit_item(self, item: QTableWidgetItem) -> None:
+        run = self._rows[item.row()]
+        if not isinstance(run, SavedRun):
+            if item.column() == 2:
+                try:
+                    name = self.validate_name(item.text(), job_id=run.job_id)
+                    self._job_appearances[run.job_id] = replace(
+                        self._job_appearances[run.job_id], display_name=name)
+                    self.name_validation_message.emit("")
+                except ValueError as error:
+                    self.name_validation_message.emit(str(error))
+                self.refresh()
+            return
+        if item.column() == 0:
+            self.active_runs.set_visible(run, item.checkState() == Qt.CheckState.Checked)
+        elif item.column() == 2:
+            try:
+                name = self.validate_name(item.text(), run=run, job_id=self._keys[item.row()])
+                changed = self.active_runs.set_display_name(run, name, validate_unique=True)
+                self.name_validation_message.emit("")
+            except ValueError as error:
+                self.name_validation_message.emit(str(error))
+                changed = False
+            if not changed:
+                # Restore trimmed text or the previous valid name on a no-op/error.
+                self.refresh()
+
+    def _choose_color(self, row: int, column: int) -> None:
+        if column != 1:
+            return
+        run = self._rows[row]
+        appearance = (self.active_runs.appearance(run) if isinstance(run, SavedRun)
+                      else self._job_appearances[run.job_id])
+        color = QColorDialog.getColor(QColor(appearance.color),
+                                      self, "Choose simulation color")
+        if color.isValid():
+            if isinstance(run, SavedRun):
+                self.active_runs.set_color(run, color.name())
+            else:
+                self._job_appearances[run.job_id] = replace(appearance, color=color.name())
+                self.refresh()
+
+
+def _recorded_parameters(run: SavedRun) -> str:
+    """Keep all recorded information, including unknown parameters, in the tooltip."""
+    return "Recorded parameters: " + json.dumps(
+        {"parameters": run.metadata.get("parameters"),
+         "parameter_selections": run.metadata.get("parameter_selections")},
+        ensure_ascii=False,
+    )
