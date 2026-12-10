@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import (
 from monet_gui.application.contract_detection import RemoteContractSource
 from monet_gui.ui.contract_check_worker import ContractCheckWorker, CandidateRetrievalWorker
 
-# Official optional update source; 404 until owner-controlled public integration.
+# Official feed for the optional backend contract update check.
 REMOTE_CONTRACT_SOURCE = RemoteContractSource(
     "https://raw.githubusercontent.com/MirkoZETA/monet-rcsa-exercise-tool/master/backend_contract.json"
 )
@@ -100,7 +100,7 @@ class StartupCheckWindow(QWidget):
         self.update_label.setTextFormat(Qt.TextFormat.PlainText)
         self.update_label.setWordWrap(True)
         self.update_label.hide()
-        self.continue_button = QPushButton("Continue with Current Version")
+        self.continue_button = QPushButton("Continue with Current Contract")
         self.update_button = QPushButton("Update")
         self.update_button.setEnabled(False)
         self.continue_button.hide()
@@ -192,8 +192,12 @@ class StartupCheckWindow(QWidget):
         self._show_error_actions(False)
 
         try:
-            if not self._provided_contract:
-                self.contract = load_contract(self.contract_path) if self.contract_path is not None else load_active_contract()
+            if self._provided_contract:
+                self.contract.topology_parameter()
+            elif self.contract_path is not None:
+                self.contract = load_contract(self.contract_path, require_topology=True)
+            else:
+                self.contract = load_active_contract()
         except ContractError as error:
             self.contract_label.setText("✗ Backend contract: Invalid or unavailable")
             self._on_check_finished(False, str(error))
@@ -227,11 +231,13 @@ class StartupCheckWindow(QWidget):
             return
         self.last_detection = result
         if (result.state == 'update_available' and result.schema_supported
-                and result.candidate_revision and result.current_revision == self.contract.revision):
+                and result.candidate_release and result.candidate_image and result.candidate_revision
+                and result.current_revision == self.contract.revision
+                and result.candidate_revision != result.current_revision):
             self._phase = 'decision'
             self.pending_update = (result, self._attempt_source)
             self.status_label.setText("Backend contract update available.")
-            self.update_label.setText(f"Current backend: {result.current_release}\nAvailable backend: {result.candidate_release}")
+            self._set_update_notice(result)
             self.update_label.show()
             self.continue_button.show()
             self.update_button.show()
@@ -241,6 +247,37 @@ class StartupCheckWindow(QWidget):
         if result.message:
             self.details.setPlainText(f"Contract update check ({result.state}): {result.message}")
         self._start_docker()
+
+    def _set_update_notice(self, result):
+        release_changed = result.current_release != result.candidate_release
+        image_changed = result.current_image != result.candidate_image
+        metrics = self.update_label.fontMetrics()
+
+        def compact_release(release):
+            return metrics.elidedText(" ".join(release.split()), Qt.TextElideMode.ElideRight, 120)
+
+        current = compact_release(result.current_release)
+        if release_changed:
+            candidate = compact_release(result.candidate_release)
+            version = f"Backend version: {current} → {candidate}"
+            image = "Docker image reference changes." if image_changed else "Docker image is unchanged."
+            summary = f"{version}\n{image}"
+        elif image_changed:
+            summary = f"Docker image reference changes.\nBackend version {current} is unchanged."
+        else:
+            summary = f"Contract revision changes.\nBackend version {current} and Docker image are unchanged."
+
+        self.update_label.setText(summary)
+        self.details.setPlainText(
+            f"Current backend version: {result.current_release}\n"
+            f"Current Docker image: {result.current_image}\n"
+            f"Current contract revision: {result.current_revision}\n\n"
+            f"Available backend version: {result.candidate_release}\n"
+            f"Available Docker image: {result.candidate_image}\n"
+            f"Available contract revision: {result.candidate_revision}"
+        )
+        self.error_button.setText("View Details")
+        self.error_button.show()
 
     def _continue_current(self):
         if self._closed or self._phase not in ('decision', 'update_failed', 'recovery_decision') or self.restart_required:
@@ -271,7 +308,8 @@ class StartupCheckWindow(QWidget):
             plan = inspect_contract_recovery()
             if plan is None:
                 return False
-            candidate = load_contract(local_contract_path()) if plan.replace_active else self.contract
+            candidate = (load_contract(local_contract_path(), require_topology=True)
+                         if plan.replace_active else self.contract)
             if candidate is None:
                 return False
         except ContractError as error:
@@ -402,7 +440,7 @@ class StartupCheckWindow(QWidget):
     def _offer_previous(self):
         self.revert_button.hide()
         try:
-            current = load_contract(active_contract_path())
+            current = load_contract(active_contract_path(), require_topology=True)
             previous = previous_contract_info()
             if previous is not None and previous.revision != current.revision:
                 self.revert_button.setToolTip(f'Backend {previous.release}\n{previous.image}')
@@ -414,11 +452,11 @@ class StartupCheckWindow(QWidget):
         if self._closed or self._pending or self._phase not in ('failed', 'restart_failed'):
             return
         try:
-            current = load_contract(active_contract_path())
+            current = load_contract(active_contract_path(), require_topology=True)
             info = previous_contract_info()
             if info is None or info.revision == current.revision:
                 raise ContractError('No different previous backend is available.')
-            previous = load_contract(previous_contract_path())
+            previous = load_contract(previous_contract_path(), require_topology=True)
             if previous.revision != info.revision:
                 raise ContractError('Previous contract changed; retry startup before reverting.')
         except ContractError as error:
@@ -562,9 +600,8 @@ class StartupCheckWindow(QWidget):
         visible = not self.details.isVisible()
         self.details.setVisible(visible)
 
-        self.error_button.setText(
-            "Hide Error" if visible else "View Error"
-        )
+        subject = "Details" if self._phase == 'decision' else "Error"
+        self.error_button.setText(f"{'Hide' if visible else 'View'} {subject}")
 
     def closeEvent(self, event):
         self._closed = True

@@ -1,7 +1,9 @@
-from PyQt6.QtCore import Qt, QTimer
+from dataclasses import replace
+
+from PyQt6.QtCore import QSettings, Qt, QTimer
 from PyQt6.QtGui import QAction, QCloseEvent, QColor, QPalette
 from PyQt6.QtWidgets import (
-    QDialog, QDockWidget, QInputDialog, QHBoxLayout, QLabel, QMainWindow, QMenu,
+    QColorDialog, QDialog, QDockWidget, QInputDialog, QHBoxLayout, QLabel, QMainWindow, QMenu,
     QMessageBox, QPushButton, QTabBar, QTabWidget,
     QToolButton, QToolTip, QVBoxLayout, QWidget, QSizePolicy,
 )
@@ -10,6 +12,7 @@ from monet_gui.application.simulation_jobs import JobManager
 from monet_gui.ui.jobs_dialog import JobsDialog
 from monet_gui.application.active_runs import ActiveRuns
 from monet_gui.application.saved_runs import discover_saved_runs, read_saved_run
+from monet_gui.plot_presentation_config import PlotAppearance
 from monet_gui.ui.saved_runs_dialog import SavedRunsDialog
 from monet_gui.ui.simulation_dialog import SimulationDialog
 from monet_gui.ui.active_runs_table import ActiveRunsTable
@@ -19,7 +22,7 @@ from monet_gui.ui.plot_registry import builtin_plot_specs, plot_catalog
 from monet_gui.ui.plot_refresh import PlotRefreshCoordinator
 from monet_gui.ui.plot_common import PlotNavigationToolbar
 from monet_gui.ui.export_plot_dialog import ExportPlotDialog
-from monet_gui.ui.detached_export import snapshot_panel, render_export
+from monet_gui.ui.detached_export import export_contributors, snapshot_panel, render_export
 
 
 class ActiveDockHeader(QPushButton):
@@ -32,7 +35,7 @@ class ActiveDockHeader(QPushButton):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, contract=None, *, additional_plot_specs=()):
+    def __init__(self, contract=None, *, additional_plot_specs=(), plot_settings=None):
         super().__init__()
         window_palette = self.palette()
         window_palette.setColor(QPalette.ColorRole.Window, QColor("#ffffff"))
@@ -41,6 +44,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("MONet GUI")
         self.resize(1000, 700)
         self.job_manager = JobManager(self, contract=contract)
+        self.plot_settings = plot_settings if plot_settings is not None else QSettings('MONet', 'MONet GUI')
         self.active_runs = ActiveRuns(self)
         self.simulation_dialog = SimulationDialog(self.job_manager, self)
         self.jobs_dialog = JobsDialog(self.job_manager, self)
@@ -61,10 +65,13 @@ class MainWindow(QMainWindow):
                 border: 1px solid #285f88; border-radius: 5px; padding: 5px 12px; font-weight: 600; }
             QPushButton#newSimulationButton:hover { background: #285f88; }
             QPushButton#newSimulationButton:focus { border: 2px solid #173d60; }
-            QPushButton#newPlotButton, QPushButton#exportButton { background: #ffffff; color: #285f88;
+            QPushButton#newPlotButton, QPushButton#exportButton, QToolButton#appearanceButton {
+                background: #ffffff; color: #285f88;
                 border: 1px solid #b9c7d2; border-radius: 5px; padding: 5px 12px; font-weight: 600; }
-            QPushButton#newPlotButton:hover, QPushButton#exportButton:hover { background: #eaf0f5; }
-            QPushButton#newPlotButton:focus, QPushButton#exportButton:focus { border: 2px solid #173d60; }
+            QPushButton#newPlotButton:hover, QPushButton#exportButton:hover, QToolButton#appearanceButton:hover {
+                background: #eaf0f5; }
+            QPushButton#newPlotButton:focus, QPushButton#exportButton:focus, QToolButton#appearanceButton:focus {
+                border: 2px solid #173d60; }
         """)
         header_layout = QHBoxLayout(self.application_header)
         header_layout.setContentsMargins(14, 0, 12, 0)
@@ -92,6 +99,25 @@ class MainWindow(QMainWindow):
         self.new_plot_button.setMinimumHeight(32)
         self.new_plot_button.clicked.connect(self._open_plot_gallery)
         header_layout.addWidget(self.new_plot_button)
+        self.appearance_button = QToolButton(self.application_header)
+        self.appearance_button.setObjectName('appearanceButton')
+        self.appearance_button.setText('Appearance')
+        self.appearance_button.setMinimumHeight(32)
+        self.appearance_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.appearance_menu = QMenu(self.appearance_button)
+        self.appearance_button.setMenu(self.appearance_menu)
+        self.simulation_colors_action = self.appearance_menu.addAction('Use Simulation Colors')
+        self.plot_color_action = self.appearance_menu.addAction('Plot Color…', self._choose_plot_color)
+        self.grid_action = self.appearance_menu.addAction('Show Grid')
+        self.legend_action = self.appearance_menu.addAction('Show Legend')
+        self.appearance_menu.addSeparator()
+        self.reset_appearance_action = self.appearance_menu.addAction('Reset Appearance', self._reset_plot_appearance)
+        for action, field in ((self.simulation_colors_action, 'use_simulation_colors'),
+                              (self.grid_action, 'show_grid'), (self.legend_action, 'show_legend')):
+            action.setCheckable(True)
+            action.triggered.connect(lambda checked, field=field: self._change_plot_appearance(**{field: checked}))
+        self.appearance_menu.aboutToShow.connect(self._update_appearance_actions)
+        header_layout.addWidget(self.appearance_button)
         self.export_button = QPushButton("Export", self.application_header)
         self.export_button.setObjectName("exportButton")
         self.export_button.setMinimumHeight(32)
@@ -128,6 +154,9 @@ class MainWindow(QMainWindow):
         self.plot_refresh = PlotRefreshCoordinator(self.active_runs, self.visualization_tabs, self)
         from monet_gui.ui.topology_load_worker import GalleryTopologyPreparation
         self.gallery_topologies = GalleryTopologyPreparation(self.network_tab.topology_resolver, self)
+        self.active_runs.configure_admission(self.job_manager.contract, self.network_tab.topology_resolver)
+        self.active_runs.topology_needed.connect(self._prepare_admission_topology)
+        self.active_runs.scientific_discarded.connect(self._discard_scientific_data)
         self.network_tab.scientific_results.prepare_topology = self.gallery_topologies.request
         self.gallery_topologies.changed.connect(self._gallery_topology_changed)
         self.plot_gallery = None
@@ -183,11 +212,14 @@ class MainWindow(QMainWindow):
         self.active_table = ActiveRunsTable(self.active_runs, self.job_manager.contract, self.active_panel,
                                             job_manager=self.job_manager)
         self.add_existing_button = QPushButton("Add Existing Run", self.active_panel)
+        self.cancel_selected_button = QPushButton("Cancel Selected", self.active_panel)
+        self.cancel_selected_button.setEnabled(False)
         self.remove_active_button = QPushButton("Remove Selected", self.active_panel)
         self.remove_active_button.setToolTip("Remove from the active list; saved files are kept.")
         self.remove_active_button.setEnabled(False)
         active_buttons = QHBoxLayout()
         active_buttons.addWidget(self.add_existing_button)
+        active_buttons.addWidget(self.cancel_selected_button)
         active_buttons.addWidget(self.remove_active_button)
         active_layout.addWidget(self.active_table)
         self.name_validation_label = QLabel(self.active_panel)
@@ -223,6 +255,10 @@ class MainWindow(QMainWindow):
 
         self.add_existing_button.clicked.connect(self._add_existing_runs)
         self.remove_active_button.clicked.connect(self._remove_active_run)
+        self.cancel_selected_button.clicked.connect(self._cancel_selected_job)
+        self.active_table.itemSelectionChanged.connect(
+            lambda: self.cancel_selected_button.setEnabled(self.active_table.selected_cancellable_job() is not None)
+        )
         self.active_table.itemSelectionChanged.connect(
             lambda: self.remove_active_button.setEnabled(self.active_table.can_remove_selected())
         )
@@ -255,6 +291,7 @@ class MainWindow(QMainWindow):
             self.active_panel.setMaximumHeight(16777215)
             self.active_table.show()
             self.add_existing_button.show()
+            self.cancel_selected_button.show()
             self.remove_active_button.show()
             if self._expanded_dock_height is not None:
                 self.resizeDocks([dock], [self._expanded_dock_height], Qt.Orientation.Vertical)
@@ -264,12 +301,14 @@ class MainWindow(QMainWindow):
             self.active_dock_header.setFocus()
             self.active_table.hide()
             self.add_existing_button.hide()
+            self.cancel_selected_button.hide()
             self.remove_active_button.hide()
             self.active_panel.setFixedHeight(0)
             dock.setFixedHeight(self.active_dock_header.height() + 8)
         self._update_active_dock_header()
 
     def _gallery_topology_changed(self, topology_id):
+        self.active_runs.topology_prepared(topology_id, self.gallery_topologies.error(topology_id))
         resolver = self.network_tab.topology_resolver
         for run in self.active_runs.visible_runs:
             try:
@@ -281,40 +320,109 @@ class MainWindow(QMainWindow):
                 self._update_plot_actions()
                 break
 
+    def _prepare_admission_topology(self, topology_id):
+        self.gallery_topologies.request(topology_id)
+        error = self.gallery_topologies.error(topology_id)
+        if error is not None:
+            self.active_runs.topology_prepared(topology_id, error)
+
+    def _discard_scientific_data(self, run):
+        for attribute in ('_demand_results', '_fiber_results', '_lightpath_results'):
+            provider = getattr(self, attribute, None)
+            if provider is not None:
+                provider.discard_run(run)
+
     def _update_network_actions(self, *_):
         self.inspector_action.setEnabled(self.visualization_tabs.currentWidget() is self.network_tab)
 
-    def _active_export_plot(self):
+    def _active_builtin_plot(self):
         panel = self.visualization_tabs.currentWidget()
-        builtins = {spec.plot_id for spec in self._builtin_plot_specs}
         for plot_id, candidate in self._plot_tabs.items():
-            if candidate is panel and plot_id in builtins:
-                if panel.figure.axes and not panel.canvas.isHidden() and not self.plot_refresh.is_dirty(panel):
-                    return plot_id, panel
+            if candidate is panel and plot_id in self.plot_presentations:
+                return plot_id, panel
         return None
+
+    def _active_export_plot(self):
+        selected = self._active_builtin_plot()
+        if selected is not None:
+            _, panel = selected
+            if panel.figure.axes and not panel.canvas.isHidden() and not self.plot_refresh.is_dirty(panel):
+                return selected
+        return None
+
+    def _update_appearance_actions(self):
+        selected = self._active_builtin_plot()
+        self.appearance_button.setVisible(selected is not None)
+        if selected is not None:
+            _, panel = selected
+            appearance = panel.canvas.appearance
+            self.simulation_colors_action.setChecked(appearance.use_simulation_colors)
+            self.plot_color_action.setEnabled(not appearance.use_simulation_colors)
+            self.grid_action.setChecked(appearance.grid_visible(panel.presentation))
+            self.legend_action.setChecked(appearance.show_legend)
+
+    def _change_plot_appearance(self, **changes):
+        selected = self._active_builtin_plot()
+        if selected is not None:
+            plot_id, panel = selected
+            if changes.get('show_grid') == panel.presentation.show_grid:
+                changes['show_grid'] = None
+            self._apply_plot_appearance(plot_id, panel, replace(panel.canvas.appearance, **changes))
+
+    def _reset_plot_appearance(self):
+        selected = self._active_builtin_plot()
+        if selected is not None:
+            self.plot_settings.remove(f'plots/{selected[0]}/appearance')
+            self._apply_plot_appearance(*selected, PlotAppearance())
+
+    def _choose_plot_color(self):
+        selected = self._active_builtin_plot()
+        if selected is not None:
+            appearance = selected[1].canvas.appearance
+            if not appearance.use_simulation_colors:
+                color = QColorDialog.getColor(QColor(appearance.common_color), self, 'Plot Color')
+                if color.isValid() and self._active_builtin_plot() == selected:
+                    self._change_plot_appearance(common_color=color.name())
+
+    def _apply_plot_appearance(self, plot_id, panel, appearance):
+        if appearance == panel.canvas.appearance:
+            return
+        appearance.save(self.plot_settings, plot_id)
+        panel.canvas.appearance = appearance
+        if panel.figure.axes and self.active_runs.recheck():
+            panel.refresh_appearance()
+        self._update_appearance_actions()
 
     def _update_plot_actions(self, *_):
         toolbar = getattr(self.visualization_tabs.currentWidget(), "toolbar", None)
         if isinstance(toolbar, PlotNavigationToolbar):
             toolbar.update_visibility()
         self.export_button.setEnabled(self._active_export_plot() is not None)
+        self._update_appearance_actions()
 
     def _export_plot(self):
         selected = self._active_export_plot()
-        if selected is not None:
+        if selected is not None and self._export_plot_state(selected) is not None:
             plot_id, panel = selected
+            contributors = export_contributors(plot_id, panel)
             title = next(spec.title for spec in self._builtin_plot_specs if spec.plot_id == plot_id)
             dialog = ExportPlotDialog(
                 lambda size: render_export(snapshot_panel(plot_id, panel), figsize=size),
                 title, plot_id, self,
-                still_current=lambda: self._export_plot_state(selected))
+                still_current=lambda: self._export_plot_state(selected, contributors))
             dialog.exported.connect(self._export_succeeded)
             dialog.exec()
 
-    def _export_plot_state(self, selected):
-        if self._active_export_plot() != selected:
+    def _export_plot_state(self, selected, original_contributors=()):
+        visible = self.active_runs.visible_runs
+        identities = {id(run) for run in visible}
+        current = self.active_runs.recheck((*visible, *(run for run in original_contributors
+                                                        if id(run) not in identities)))
+        self.plot_refresh.sync_selection()
+        if not current or self._active_export_plot() != selected:
             return None
-        return (selected[1], self.plot_refresh.data_revision, self.plot_refresh.appearance_revision)
+        return (selected[1], self.plot_refresh.data_revision, self.plot_refresh.appearance_revision,
+                selected[1].canvas.appearance, tuple(id(run) for run in self.active_runs.visible_runs))
 
     def _export_succeeded(self, path):
         # Tooltip feedback does not resize the scientific canvas.
@@ -417,6 +525,9 @@ class MainWindow(QMainWindow):
         if plot_id not in self._plot_tabs:
             spec = self._plot_specs[plot_id]
             panel = spec.create()
+            if plot_id in self.plot_presentations:
+                panel.canvas.plot_id = plot_id
+                panel.canvas.appearance = PlotAppearance.load(self.plot_settings, plot_id)
             toolbar = getattr(panel, "toolbar", None)
             if isinstance(toolbar, PlotNavigationToolbar):
                 toolbar.update_visibility()
@@ -446,13 +557,18 @@ class MainWindow(QMainWindow):
             return
         if job_id in self._registered_job_results:
             return
-        # JobManager has validated this job-specific SavedRun after persistence.
-        # Choose an in-session name without interrupting automatic completion.
+        # JobManager has checked structural completion. Appearance persistence is independent.
         appearance = self.active_table.job_appearance(job_id)
         name = self.active_table.unique_name(appearance.display_name, job_id=job_id)
         run = job.saved_result
-        if self.active_runs.add(run, display_name=name):
-            self.active_runs.set_color(run, appearance.color)
+        if self.active_runs.add(run, display_name=name, color=appearance.color, validate=True):
+            try:
+                run.save_display_name(name)
+            except (OSError, ValueError) as error:
+                message = f'Completed simulation "{name}". Its display name could not be saved. {error}'
+                self._show_name_validation(message)
+                if self.active_dock.isHidden() or self.active_dock_collapsed:
+                    self.statusBar().showMessage(message)
         self._registered_job_results.add(job_id)
 
     def _show_name_validation(self, message: str) -> None:
@@ -462,15 +578,15 @@ class MainWindow(QMainWindow):
     def _add_active_run(self, run) -> bool:
         if run.status != "completed" or any(r.directory == run.directory for r in self.active_runs.runs):
             return False
-        name = run.run_id
+        name = run.display_name
         while True:
             try:
                 name = self.active_table.validate_name(name)
-                return self.active_runs.add(run, display_name=name)
+                return self.active_runs.add(run, display_name=name, validate=True)
             except ValueError as error:
                 name, accepted = QInputDialog.getText(
                     self, "Choose a unique Display Name",
-                    str(error) + "\nSaved results are unchanged. Cancel leaves this run inactive.",
+                    str(error) + "\nChoose a name for this session. The stored name is kept.",
                     text=name)
                 if not accepted:
                     return False
@@ -480,7 +596,7 @@ class MainWindow(QMainWindow):
 
     def _add_existing_runs(self) -> None:
         try:
-            runs = discover_saved_runs(self.job_manager.results_dir)
+            runs = discover_saved_runs(self.job_manager.results_dir, include_report_candidates=True)
         except (OSError, ValueError) as error:
             QMessageBox.warning(self, "Saved Runs Unavailable", str(error))
             return
@@ -489,7 +605,7 @@ class MainWindow(QMainWindow):
         if not available:
             QMessageBox.information(
                 self, "No Available Runs",
-                "No completed runs with readable reports are available to add. "
+                "No completed runs are available to add. "
                 "Runs already active are excluded.",
             )
             return
@@ -497,24 +613,38 @@ class MainWindow(QMainWindow):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             for run in dialog.selected_runs():
                 # Re-read after selection in case files changed while the dialog was open.
-                current = read_saved_run(run.directory)
+                current = read_saved_run(run.directory, include_report_candidates=True)
                 if current is not None:
                     self._add_active_run(current)
 
     def _remove_active_run(self) -> None:
         self.active_table.remove_selected()
 
+    def _cancel_selected_job(self) -> None:
+        job = self.active_table.selected_cancellable_job()
+        if job is None:
+            return
+        name = self.active_table.job_appearance(job.job_id).display_name
+        decision = QMessageBox.question(
+            self, "Cancel Simulation", f'Cancel "{name}"? Any partial reports and logs are kept.',
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No,
+        )
+        if decision == QMessageBox.StandardButton.Yes:
+            self.job_manager.cancel(job.job_id)
+
     def closeEvent(self, event: QCloseEvent) -> None:
         if self.job_manager.is_busy:
             QMessageBox.warning(
                 self,
                 "Simulation Active",
-                "A simulation job is active. Wait for it to finish before closing the application.",
+                "Simulation jobs are active. Wait for them to finish, or use Cancel Selected in "
+                "Active Simulations and wait for cancellation to finish before closing.",
             )
             event.ignore()
             return
 
         self.simulation_dialog.close()
         self.jobs_dialog.close()
+        self.active_runs.close_admission()
         self.gallery_topologies.close()
         event.accept()

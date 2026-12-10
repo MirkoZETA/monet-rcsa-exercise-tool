@@ -29,11 +29,10 @@ See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the dependency and reso
 
 ## Source distribution
 
-The public GUI source selection excludes the private regression test suite, private fixtures, handoff utilities and development reports. These are not inputs to the public application build process.
-
-The distributed GUI source includes the application implementation, contract and schema interfaces, required resources, documentation and build/install scripts.
-
-Existing backend license files and third-party copyright notices must remain intact when integrating the GUI into the backend repository.
+The distributed GUI source includes the application implementation, contract
+and schema interfaces, required resources, documentation and build and
+installation scripts. Retain the existing backend license files and third-party
+copyright notices when redistributing the combined repository.
 
 ## Binary distribution
 

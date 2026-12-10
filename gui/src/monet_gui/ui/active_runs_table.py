@@ -1,4 +1,4 @@
-"""Contract-driven parameter display and editing of session-only appearance."""
+"""Contract-driven parameter display and appearance editing."""
 
 import json
 import unicodedata
@@ -7,7 +7,7 @@ from dataclasses import replace
 from PyQt6.QtCore import QItemSelectionModel, QSignalBlocker, Qt, pyqtSignal
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QColorDialog, QHeaderView,
+    QAbstractItemView, QColorDialog, QHeaderView, QMessageBox,
     QTableWidget, QTableWidgetItem,
 )
 
@@ -75,11 +75,12 @@ class ActiveRunsTable(QTableWidget):
         self.setColumnWidth(0, 65)
         self.setColumnWidth(1, 90)
         self.setColumnWidth(2, 200)
-        self.setColumnWidth(3, 100)
+        self.setColumnWidth(3, 150)
         for column, parameter in enumerate(self.parameters, start=4):
             self.horizontalHeaderItem(column).setToolTip(parameter["description"])
             self.setColumnWidth(column, 150)
         self.itemChanged.connect(self._edit_item)
+        self.cellDoubleClicked.connect(self._show_status_details)
         self.cellDoubleClicked.connect(self._choose_color)
         active_runs.changed.connect(self.refresh)
         if job_manager is not None:
@@ -144,22 +145,36 @@ class ActiveRunsTable(QTableWidget):
         return [(key, entries[key]) for key in self._order if key in entries]
 
     def remove_selected(self):
+        hidden_job = False
         for index in self.selectionModel().selectedRows():
             row = self._rows[index.row()]
             if isinstance(row, SavedRun):
                 # Defer model notifications until the selection has been captured.
                 continue
-            if row.status == 'Failed':
+            if row.status in {'Failed', 'Cancelled'}:
                 self._hidden_jobs.add(row.job_id)
+                hidden_job = True
         runs = self.selected_runs()
+        removed = False
         for run in runs:
-            self.active_runs.remove(run)
-        self.refresh()
+            if self.active_runs.remove(run):
+                removed = True
+        if hidden_job and not removed:
+            self.refresh()
 
     def can_remove_selected(self):
         return any(isinstance(self._rows[i.row()], SavedRun)
-                   or self._rows[i.row()].status == 'Failed'
+                   or self._rows[i.row()].status in {'Failed', 'Cancelled'}
                    for i in self.selectionModel().selectedRows())
+
+    def selected_cancellable_job(self) -> SimulationJob | None:
+        selected = self.selectionModel().selectedRows()
+        if self.job_manager is None or len(selected) != 1:
+            return None
+        row = self._rows[selected[0].row()]
+        if isinstance(row, SimulationJob) and self.job_manager.can_cancel(row.job_id):
+            return row
+        return None
 
     def selected_runs(self) -> list[SavedRun]:
         return [self._rows[index.row()] for index in self.selectionModel().selectedRows()
@@ -177,6 +192,23 @@ class ActiveRunsTable(QTableWidget):
         if item.toolTip() != tooltip:
             item.setToolTip(tooltip)
         return item
+
+    def _status(self, row, status, flags, detail=""):
+        # Qt auto-detects rich text in item tooltips. Display report data as text.
+        tooltip = detail.replace("<", "‹").replace(">", "›")
+        item = self._cell(row, 3, status, flags, tooltip)
+        item.setForeground(QColor("#a32626" if status == "Invalid Data" else "#8a5112")
+                           if status in ("Invalid Data", "Validation Deferred") else self.palette().text())
+
+    def _show_status_details(self, row, column):
+        if column != 3:
+            return
+        item = self.item(row, column)
+        if item is not None and item.toolTip():
+            dialog = QMessageBox(QMessageBox.Icon.Information, item.text(), item.toolTip(),
+                                 QMessageBox.StandardButton.Ok, self)
+            dialog.setTextFormat(Qt.TextFormat.PlainText)
+            dialog.exec()
 
     def refresh(self) -> None:
         selected = {self._keys[index.row()] for index in self.selectionModel().selectedRows()}
@@ -205,7 +237,10 @@ class ActiveRunsTable(QTableWidget):
                     color.setBackground(background)
                     color.setForeground(QColor("black" if background.lightness() > 128 else "white"))
                     self._cell(row, 2, appearance.display_name, flags | Qt.ItemFlag.ItemIsEditable)
-                    self._cell(row, 3, run.status, flags, f"{run.phase}\n{run.message}")
+                    if run.invalid_report:
+                        self._status(row, "Invalid Data", flags, run.invalid_report)
+                    else:
+                        self._status(row, run.status, flags, f"{run.phase}\n{run.message[:900]}")
                     for column, parameter in enumerate(self.parameters, start=4):
                         value = run.configuration.get(parameter['id'], '—')
                         text = next((choice['label'] for choice in parameter.get('choices', [])
@@ -217,8 +252,11 @@ class ActiveRunsTable(QTableWidget):
                                                      | QItemSelectionModel.SelectionFlag.Rows)
                     continue
                 appearance = self.active_runs.appearance(run)
-                visible = self._cell(row, 0, "", flags | Qt.ItemFlag.ItemIsUserCheckable)
-                visible.setCheckState(Qt.CheckState.Checked if appearance.visible else Qt.CheckState.Unchecked)
+                ready = self.active_runs.is_ready(run)
+                view_flags = (flags if ready else Qt.ItemFlag.ItemIsSelectable) | Qt.ItemFlag.ItemIsUserCheckable
+                visible = self._cell(row, 0, "", view_flags,
+                                     "Available after scientific validation." if not ready else "")
+                visible.setCheckState(Qt.CheckState.Checked if ready and appearance.visible else Qt.CheckState.Unchecked)
                 color = self._cell(row, 1, appearance.color, flags,
                                    "Double-click to choose a simulation color.")
                 background = QColor(appearance.color)
@@ -227,7 +265,8 @@ class ActiveRunsTable(QTableWidget):
                 details = _recorded_parameters(run)
                 self._cell(row, 2, appearance.display_name, flags | Qt.ItemFlag.ItemIsEditable,
                            f"Run ID: {run.run_id}\nCreated: {run.created_at}\n{run.directory}\n{details}")
-                self._cell(row, 3, "Completed", flags)
+                state = self.active_runs.admission(run)
+                self._status(row, state.status if state else "Completed", flags, state.detail if state else "")
                 for column, parameter in enumerate(self.parameters, start=4):
                     text, tooltip = _parameter_display(run, parameter, self.contract)
                     self._cell(row, column, text, flags, tooltip)
@@ -256,10 +295,16 @@ class ActiveRunsTable(QTableWidget):
         elif item.column() == 2:
             try:
                 name = self.validate_name(item.text(), run=run, job_id=self._keys[item.row()])
-                changed = self.active_runs.set_display_name(run, name, validate_unique=True)
+                changed = name != self.active_runs.appearance(run).display_name
+                if changed:
+                    run.save_display_name(name)
+                    self.active_runs.set_display_name(run, name, validate_unique=True)
                 self.name_validation_message.emit("")
             except ValueError as error:
                 self.name_validation_message.emit(str(error))
+                changed = False
+            except OSError as error:
+                self.name_validation_message.emit(f"Display name was not saved. {error}")
                 changed = False
             if not changed:
                 # Restore trimmed text or the previous valid name on a no-op/error.

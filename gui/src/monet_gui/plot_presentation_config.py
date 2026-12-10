@@ -1,10 +1,72 @@
 """Validated immutable presentation only; no Qt, report access or calculations."""
 from dataclasses import dataclass, fields
 from functools import lru_cache
+import re
 from types import MappingProxyType
 from monet_gui.ui.plot_registry import builtin_plot_specs
 
 BOX_LABELS = ('Box: Q1–Q3', 'Median', 'Whiskers: 1.5×IQR', 'Outliers')
+
+
+def _saved_bool(value, default):
+    if type(value) is bool:
+        return value
+    if isinstance(value, str) and value in ('true', 'false'):
+        return value == 'true'
+    return default
+
+
+@lru_cache(maxsize=32)
+def _readable_color(color):
+    channels = [int(color[index:index + 2], 16) for index in (1, 3, 5)]
+    # Keep the chosen hue while meeting 4.5:1 contrast against the white axes
+    # used by the labels, thin strokes and hatched segments.
+    for percent in range(100, 0, -1):
+        rgb = [channel * percent // 100 for channel in channels]
+        values = [channel / 255 for channel in rgb]
+        light = sum(weight * (value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4)
+                    for weight, value in zip((.2126, .7152, .0722), values, strict=True))
+        if 1.05 / (light + .05) >= 4.5:
+            return '#{:02x}{:02x}{:02x}'.format(*rgb)
+    return '#000000'
+
+
+@dataclass(frozen=True)
+class PlotAppearance:
+    """User preferences, independent of the validated contract presentation."""
+
+    use_simulation_colors: bool = True
+    common_color: str = '#4477aa'
+    show_grid: bool | None = None
+    show_legend: bool = True
+
+    @classmethod
+    def load(cls, settings, plot_id):
+        prefix = f'plots/{plot_id}/appearance'
+        color = settings.value(f'{prefix}/common_color')
+        return cls(
+            _saved_bool(settings.value(f'{prefix}/use_simulation_colors'), True),
+            color.lower() if isinstance(color, str) and re.fullmatch(r'#[0-9a-fA-F]{6}', color) else cls.common_color,
+            _saved_bool(settings.value(f'{prefix}/show_grid'), None),
+            _saved_bool(settings.value(f'{prefix}/show_legend'), True),
+        )
+
+    def save(self, settings, plot_id):
+        prefix = f'plots/{plot_id}/appearance'
+        defaults = PlotAppearance()
+        for field in fields(self):
+            key = f'{prefix}/{field.name}'
+            value = getattr(self, field.name)
+            if value == getattr(defaults, field.name):
+                settings.remove(key)
+            else:
+                settings.setValue(key, value)
+
+    def grid_visible(self, presentation):
+        return presentation.show_grid if self.show_grid is None else self.show_grid
+
+    def series_color(self, simulation_color):
+        return simulation_color if self.use_simulation_colors else _readable_color(self.common_color)
 
 
 @lru_cache(maxsize=1)

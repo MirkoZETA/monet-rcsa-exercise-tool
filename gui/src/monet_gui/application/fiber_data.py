@@ -8,7 +8,7 @@ from types import MappingProxyType
 from typing import Mapping
 
 from monet_gui.application.network_metrics import decimal_value
-from monet_gui.application.network_results import NetworkResults
+from monet_gui.application.network_results import NetworkResults, RunNetworkData
 from monet_gui.application.result_reader import ResultReadError
 from monet_gui.application.saved_runs import SavedRun
 
@@ -68,26 +68,22 @@ class FiberResults:
 
     def __init__(self, network_results: NetworkResults):
         self.network_results = network_results
-        self._generation = network_results.generation
-        self._cache: dict[Path, RunFiberData] = {}
+        self._cache: dict[Path, tuple[RunNetworkData, RunFiberData]] = {}
+
+    def discard_run(self, run: SavedRun):
+        self._cache.pop(run.directory, None)
 
     def read(self, run: SavedRun) -> RunFiberData:
         network = self.network_results.read(run)
         topology = self.network_results.topology_for(run)
-        if self._generation != self.network_results.generation:
-            self._cache.clear()
-            self._generation = self.network_results.generation
-        if run.directory in self._cache:
-            return self._cache[run.directory]
+        cached = self._cache.get(run.directory)
+        if cached is not None and cached[0] is network:
+            return cached[1]
         reader = self.network_results.reader_for(run)
-        normalized = self.network_results.normalized_for(run)
-        if normalized is not None:
-            report = normalized.read('fibers').require({
-                **{k: ('integer', '') for k in ('report_period','link_id','fiber_idx','src_id','dst_id')},
-                'utilization_pct': ('decimal', '%')})
-            rows = report.rows
-        else:
-            rows = reader.read_csv("fibers.csv").rows
+        report = self.network_results.report_for(run, 'fibers', {
+            **{k: ('integer', '') for k in ('report_period', 'link_id', 'fiber_idx', 'src_id', 'dst_id')},
+            'utilization_pct': ('decimal', '%')})
+        rows = report.rows if report is not None else reader.read_csv('fibers.csv').rows
         observations: dict[int, list[FiberObservation]] = {}
         periods: set[int] = set()
         seen: set[tuple[int, int, int]] = set()
@@ -115,7 +111,7 @@ class FiberResults:
         data = RunFiberData(
             frozenset(periods & network.periods),
             MappingProxyType({period: tuple(items) for period, items in observations.items()}))
-        self._cache[run.directory] = data
+        self._cache[run.directory] = (network, data)
         return data
 
     def select(self, runs: tuple[SavedRun, ...]) -> FiberSelection:

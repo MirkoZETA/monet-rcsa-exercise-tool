@@ -9,7 +9,9 @@ from PyQt6.QtWidgets import (QApplication, QGraphicsEllipseItem, QGraphicsItem, 
                              QFrame)
 
 from monet_gui.application.topology import Topology
-from monet_gui.ui.scientific_palette import MISSING_COLOR
+from monet_gui.ui.scientific_palette import MISSING_COLOR, ZERO_SPREAD_NOTE
+
+_GEOMETRY_TOOLTIP = 3
 
 
 def _link_render_dimensions(zoom):
@@ -224,6 +226,7 @@ class NetworkView(QGraphicsView):
         self._metric_element = None
         self._metric_colors = {}
         self._identity_colors = None
+        self._zero_spreads = ()
         self._mark_missing = False
         self.setTransformationAnchor(QGraphicsView.ViewportAnchor.NoAnchor)
         self.setResizeAnchor(QGraphicsView.ViewportAnchor.AnchorViewCenter)
@@ -263,6 +266,7 @@ class NetworkView(QGraphicsView):
         self._metric_element = None
         self._metric_colors = {}
         self._identity_colors = None
+        self._zero_spreads = ()
         self._mark_missing = False
         self._pan_position = self._left_press = None
         self.viewport().unsetCursor()
@@ -310,6 +314,7 @@ class NetworkView(QGraphicsView):
                 source, destination = topology.nodes[link.source_id], topology.nodes[link.destination_id]
                 item.setToolTip(f"Link ID: {link_id}\n{source.label} (ID {source.id}) → "
                                 f"{destination.label} (ID {destination.id})")
+                item.setData(_GEOMETRY_TOOLTIP, item.toolTip())
                 item.arrow_item.setToolTip(item.toolTip())
                 item.arrow_item.setData(0, link_id)
                 item.arrow_item.setData(1, ("link", link_id))
@@ -327,6 +332,7 @@ class NetworkView(QGraphicsView):
             item.setAcceptHoverEvents(True)
             item.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
             item.setToolTip(f"{node.label}\nNode ID: {node.id}")
+            item.setData(_GEOMETRY_TOOLTIP, item.toolTip())
             item.setPos(positions[node.id])
             item.setZValue(1)
             item.setData(0, node.id)
@@ -467,12 +473,14 @@ class NetworkView(QGraphicsView):
         self._update_labels()
         self.selection_changed.emit(current.data(1) if current is not None else None)
 
-    def set_metric_colors(self, element=None, colors=None, *, mark_missing=False, identity_colors=None):
+    def set_metric_colors(self, element=None, colors=None, *, mark_missing=False, identity_colors=None,
+                          zero_spreads=()):
         """Apply magnitude and optional run-identity colors; None restores topology."""
         self._metric_element = element
         self._metric_colors = colors or {}
         self._mark_missing = mark_missing
         self._identity_colors = identity_colors
+        self._zero_spreads = zero_spreads
         for item in (*self.node_items.values(), *self.link_items.values()):
             self._style_item(item)
 
@@ -486,13 +494,19 @@ class NetworkView(QGraphicsView):
         base = QColor("#438bb5" if kind == "node" else MISSING_COLOR)
         if kind == self._metric_element:
             base = self._metric_colors.get(identifier, QColor(MISSING_COLOR))
+        tooltip = item.data(_GEOMETRY_TOOLTIP)
+        if kind == self._metric_element and identifier in self._zero_spreads:
+            tooltip += "\n" + ZERO_SPREAD_NOTE
+        item.setToolTip(tooltip)
         if kind == "node":
+            self.label_items[identifier].setToolTip(tooltip)
             item.identity_color = identity if not missing else None
             item.is_missing = missing
             item.setPen(QPen(Qt.PenStyle.NoPen))
             item.setBrush(QBrush(base, Qt.BrushStyle.NoBrush if missing else Qt.BrushStyle.SolidPattern))
             item.update()
         else:
+            item.arrow_item.setToolTip(tooltip)
             item.setPen(QPen(base, self._link_width + 1.2 if selected else self._link_width,
                              Qt.PenStyle.DashLine if missing else Qt.PenStyle.SolidLine))
             item.arrow_item.identity_color = identity if not missing else None

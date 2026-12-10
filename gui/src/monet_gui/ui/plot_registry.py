@@ -118,10 +118,10 @@ def builtin_plot_specs(*, link_box, fiber_box, demand, bitrate_groups,
 
 def plot_catalog(builtins: Iterable[PlotSpec],
                  additional: Iterable[PlotSpec] = ()) -> dict[str, PlotSpec]:
-    """Combine built-ins with future custom definitions without replacing stable IDs.
+    """Combine built-ins with caller-supplied definitions.
 
-    A future provider can supply ordinary PlotSpecs through ``additional``; the
-    gallery and tab lifecycle need no knowledge of how those definitions arise.
+    The gallery and tabs consume the same PlotSpec interface for every entry.
+    Empty or conflicting plot IDs are rejected.
     """
     catalog = {}
     for definitions in (builtins, additional):

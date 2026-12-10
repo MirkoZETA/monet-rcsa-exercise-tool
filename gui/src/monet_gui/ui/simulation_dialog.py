@@ -10,7 +10,6 @@ class SimulationDialog(QDialog):
         self.setWindowTitle('New Simulation')
         self.resize(750, 440)
         self.manager = manager
-        self._last_job_id = None
         self.parameter_form = SimulationParameterForm(manager.contract,self)
         self.run_button = QPushButton('Run Simulation',self)
         self.status_label = QLabel('Ready to run.',self)
@@ -27,16 +26,11 @@ class SimulationDialog(QDialog):
             self.status_label.setText('Results storage unavailable.')
             self.result_label.setText(f'{error}\nRun Simulation will retry.')
 
-    @property
-    def is_running(self):
-        return self.manager.is_busy
-
     def _run_simulation(self):
         try:
-            job=self.manager.submit(self.parameter_form.selections())
+            self.manager.submit(self.parameter_form.selections())
         except (OSError,ValueError,RuntimeError) as error:
             self.status_label.setText(str(error))
             return
-        self._last_job_id=job.job_id
         self.status_label.setText('Simulation submitted.')
         self.accept()

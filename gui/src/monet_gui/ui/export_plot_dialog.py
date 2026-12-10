@@ -4,20 +4,30 @@ from pathlib import Path
 
 from PyQt6.QtCore import QSettings, QStandardPaths, Qt, pyqtSignal
 from PyQt6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog,
-                             QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+                             QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                              QPushButton, QVBoxLayout)
-from monet_gui.ui.plot_export import FORMATS, save_plot
+from monet_gui.ui.plot_export import FORMATS, ExportDestinationExists, save_plot
+
+MAX_FILENAME_BYTES = 255
 
 
 def validate_filename(name):
     if (not name or name.strip() != name or name in ('.', '..')
             or name.endswith(('.', ' ')) or any(c in '<>:"/\\|?*' or ord(c) < 32 for c in name)
-            or len(name.encode('utf-8')) > 255):
+            or len(name.encode('utf-8')) > MAX_FILENAME_BYTES):
         raise ValueError('Enter a filename without path separators, reserved characters or trailing spaces/dots.')
     # Portable exports should remain usable when copied to Windows.
     if name.split('.')[0].upper() in {'CON','PRN','AUX','NUL',*(f'COM{i}' for i in range(1,10)),*(f'LPT{i}' for i in range(1,10))}:
         raise ValueError('Choose a filename that is not a reserved device name.')
     return name
+
+
+def _collision_filename(filename, index):
+    ending = f'_{index}{filename.suffix}'
+    stem_budget = MAX_FILENAME_BYTES - len(ending.encode('utf-8'))
+    # The validated stem is UTF-8. A byte cut can leave one partial trailing character.
+    stem = filename.stem.encode('utf-8')[:stem_budget].decode('utf-8', errors='ignore')
+    return stem + ending
 
 
 class ExportPlotDialog(QDialog):
@@ -87,6 +97,7 @@ class ExportPlotDialog(QDialog):
 
     def _export(self):
         figure = None
+        warnings = []
         self.error_label.clear()
         try:
             name = validate_filename(self.filename_edit.text())
@@ -112,21 +123,32 @@ class ExportPlotDialog(QDialog):
             validate_current()
             index = 0
             while True:
-                candidate = directory/(filename.name if index == 0 else f'{filename.stem}_{index}{filename.suffix}')
+                candidate = directory / (filename.name if index == 0 else _collision_filename(filename, index))
                 validate_filename(candidate.name)
                 if not os.path.lexists(candidate):
                     try:
-                        save_plot(figure, candidate, fmt, dpi=dpi,
-                                  before_publish=validate_current)
+                        warning = save_plot(figure, candidate, fmt, dpi=dpi,
+                                            before_publish=validate_current)
+                        if warning:
+                            warnings.append(warning)
                         break
-                    except FileExistsError:
-                        pass  # A competing writer won publication; try the next suffix.
+                    except ExportDestinationExists as collision:
+                        warnings.extend(getattr(collision, '__notes__', ()))
                 index += 1
+        except Exception as error:
+            self.error_label.setText('\n'.join((str(error), *getattr(error, '__notes__', ()), *warnings)))
+            return
+        else:
             self.settings.setValue('export/directory', str(directory))
             self.exported.emit(str(candidate))
             self.accept()
-        except Exception as error:
-            self.error_label.setText(str(error))
         finally:
             if figure is not None:
                 figure.clear()
+        if warnings:
+            notice = QMessageBox(QMessageBox.Icon.Warning, 'Export completed',
+                                 f'Exported {candidate}\n\n' + '\n'.join(warnings),
+                                 QMessageBox.StandardButton.Ok, self.parentWidget())
+            notice.setTextFormat(Qt.TextFormat.PlainText)
+            notice.exec()
+            notice.deleteLater()

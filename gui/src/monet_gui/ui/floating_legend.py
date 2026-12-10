@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
-from monet_gui.ui.scientific_palette import ramp_colors
+from monet_gui.ui.scientific_palette import ZERO_SPREAD_NOTE, ramp_colors
 
 
 class FloatingLegend(QFrame):
@@ -126,10 +126,11 @@ class FloatingLegend(QFrame):
     def expanded(self):
         return self._expanded
 
-    def set_presentation(self, *, mode, compact_title, minimum="", maximum="", has_scale=False):
+    def set_presentation(self, *, mode, compact_title, minimum="", maximum="", has_scale=False,
+                         palette=None):
         self._mode = mode
         self._has_scale = has_scale
-        samples = ramp_colors(mode)
+        samples = ramp_colors(mode, palette)
         if samples:
             image = QImage(len(samples), 1, QImage.Format.Format_RGB32)
             for index, color in enumerate(samples):
@@ -137,8 +138,10 @@ class FloatingLegend(QFrame):
             ramp = QPixmap.fromImage(image.scaled(len(samples), 12))
             self.ramp.setPixmap(ramp)
             self.expanded_ramp.setPixmap(ramp)
-            hint = ("Negative: Baseline higher · 0: equal · Positive: Target higher"
-                    if mode == "compare" else "Fixed reference scale")
+            hint = ("Negative: Baseline higher · 0: equal · Positive: Target higher" if mode == "compare"
+                    else f"{palette} · Fixed reference scale" if palette else "Fixed reference scale")
+            if mode == "multi":
+                hint += "\n" + ZERO_SPREAD_NOTE
             self.ramp.setProperty("legendScaleToolTip", hint)
             self.expanded_ramp.setProperty("legendScaleToolTip", hint)
         self.title.setProperty("legendFullText", self.title.text())

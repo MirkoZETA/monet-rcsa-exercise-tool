@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "monet-gui"
-version = "0.1.0"
+version = "0.1.1"
 description = "Desktop GUI for the MONet RCSA Exercise Tool"
 requires-python = ">=3.12,<3.14"
 dependencies = [

@@ -2,15 +2,17 @@
 
 import re
 from dataclasses import dataclass
-from decimal import Context, Decimal, ROUND_HALF_EVEN, localcontext
+from decimal import Context, Decimal, DecimalException, Inexact, MAX_EMAX, MIN_EMIN, ROUND_HALF_EVEN, localcontext
 from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
 
 from monet_gui.application.network_metrics import decimal_difference, decimal_value
-from monet_gui.application.network_results import NetworkResults
+from monet_gui.application.network_results import NetworkResults, RunNetworkData
 from monet_gui.application.result_reader import ResultReadError
 from monet_gui.application.saved_runs import SavedRun
+
+NUMERIC_RANGE_ISSUE = "capacity arithmetic exceeded supported decimal range"
 
 
 _REPORT_ROUNDING_GBPS = Decimal("0.01")
@@ -24,15 +26,46 @@ def _exact_sum(values) -> Decimal:
         return Decimal(0)
     minimum_exponent = min(value.as_tuple().exponent for value in values)
     maximum_place = max(value.adjusted() for value in values)
-    with localcontext() as context:
-        context.prec = max(28, maximum_place - minimum_exponent + len(str(len(values))) + 2)
-        return sum(values, Decimal(0))
+    try:
+        with localcontext() as context:
+            context.prec = max(28, maximum_place - minimum_exponent + len(str(len(values))) + 2)
+            context.traps[Inexact] = True
+            return sum(values, Decimal(0))
+    except (DecimalException, ValueError, OverflowError) as error:
+        raise ResultReadError("Demand totals exceed the supported Decimal range.") from error
 
 
 def _tbps(value: Decimal) -> Decimal:
+    try:
+        with localcontext() as context:
+            context.prec = max(28, len(value.as_tuple().digits) + 4)
+            context.traps[Inexact] = True
+            return value / Decimal(1000)
+    except (DecimalException, ValueError, OverflowError) as error:
+        raise ResultReadError("Demand capacity in Tbps exceeds the supported Decimal range.") from error
+
+
+def _percentage(numerator: Decimal, denominator: Decimal) -> Decimal:
+    try:
+        with localcontext(_PERCENT_CONTEXT) as context:
+            # Keep multiply-first rounding at the existing precision. The
+            # intermediate numerator may exceed the final result's range.
+            context.Emax = MAX_EMAX
+            context.Emin = MIN_EMIN
+            scaled = Decimal(100) * numerator
+        with localcontext(_PERCENT_CONTEXT):
+            percentage = scaled / denominator
+    except DecimalException as error:
+        raise ResultReadError("Demand percentage exceeds the supported Decimal range.") from error
+    if numerator and not percentage:
+        raise ResultReadError("Demand percentage exceeds the supported Decimal range.")
+    return percentage
+
+
+def _capacity_difference(baseline, target):
     with localcontext() as context:
-        context.prec = max(28, len(value.as_tuple().digits) + 4)
-        return value / Decimal(1000)
+        context.traps[Inexact] = True
+        return decimal_difference(baseline, target)
 
 
 def _nonnegative_integer(value: str, field: str, line: int) -> int:
@@ -64,8 +97,7 @@ class DemandObservation:
     def difference_percent(self) -> Decimal | None:
         if self.required_gbps == 0:
             return None
-        with localcontext(_PERCENT_CONTEXT):
-            return Decimal(100) * self.difference_gbps / self.required_gbps
+        return _percentage(self.difference_gbps, self.required_gbps)
 
 
 @dataclass(frozen=True)
@@ -107,9 +139,8 @@ class DemandRunSummary:
     def capacity_percentages(self) -> tuple[Decimal, Decimal] | None:
         if self.total_required_gbps == 0:
             return None
-        with localcontext(_PERCENT_CONTEXT):
-            return (Decimal(100) * self.total_satisfied_gbps / self.total_required_gbps,
-                    Decimal(100) * self.total_underprovisioned_gbps / self.total_required_gbps)
+        return (_percentage(self.total_satisfied_gbps, self.total_required_gbps),
+                _percentage(self.total_underprovisioned_gbps, self.total_required_gbps))
 
     @property
     def differences_gbps(self) -> tuple[Decimal, ...]:
@@ -144,17 +175,17 @@ class DemandResults:
 
     def __init__(self, network_results: NetworkResults):
         self.network_results = network_results
-        self._generation = network_results.generation
-        self._cache: dict[Path, RunDemandData] = {}
+        self._cache: dict[Path, tuple[RunNetworkData, RunDemandData]] = {}
+
+    def discard_run(self, run: SavedRun):
+        self._cache.pop(run.directory, None)
 
     def read(self, run: SavedRun) -> RunDemandData:
         network = self.network_results.read(run)
         topology = self.network_results.topology_for(run)
-        if self._generation != self.network_results.generation:
-            self._cache.clear()
-            self._generation = self.network_results.generation
-        if run.directory in self._cache:
-            return self._cache[run.directory]
+        cached = self._cache.get(run.directory)
+        if cached is not None and cached[0] is network:
+            return cached[1]
         reader = self.network_results.reader_for(run)
         report = self.network_results.report_for(run, 'demands', {**{k:('integer','') for k in ('report_period','id','src_id','dst_id')}, **{k:('decimal','Gbps') for k in ('required_capacity_gbps','allocated_capacity_gbps','underprovisioned_capacity_gbps')}})
         rows = report.rows if report is not None else reader.read_csv('demands.csv').rows
@@ -195,11 +226,11 @@ class DemandResults:
                 required = decimal_value(row["required_capacity_gbps"])
                 allocated = decimal_value(row["allocated_capacity_gbps"])
                 underprovisioned = decimal_value(row["underprovisioned_capacity_gbps"])
-                satisfied = decimal_difference(underprovisioned, required)
-                difference = decimal_difference(required, allocated)
+                satisfied = _capacity_difference(underprovisioned, required)
+                difference = _capacity_difference(required, allocated)
                 if satisfied is None or difference is None:
                     rejected.setdefault(period, []).append(RejectedDemand(
-                        period, identifier, "capacity arithmetic exceeded supported decimal range"))
+                        period, identifier, NUMERIC_RANGE_ISSUE))
                     continue
                 observations.setdefault(period, []).append(DemandObservation(
                     period, identifier, source, destination, required, allocated,
@@ -210,7 +241,7 @@ class DemandResults:
         data = RunDemandData(frozenset(periods & network.periods),
                              MappingProxyType({key: tuple(value) for key, value in observations.items()}),
                              MappingProxyType({key: tuple(value) for key, value in rejected.items()}))
-        self._cache[run.directory] = data
+        self._cache[run.directory] = (network, data)
         return data
 
     @staticmethod
@@ -225,14 +256,14 @@ class DemandResults:
             return "negative capacity value"
         if underprovisioned > required:
             return "underprovisioned capacity exceeds required capacity"
-        expected = decimal_difference(allocated, required)
+        expected = _capacity_difference(allocated, required)
         if expected is None:
-            return "capacity arithmetic exceeded supported decimal range"
+            return NUMERIC_RANGE_ISSUE
         expected = max(expected, Decimal(0))
-        deviation = decimal_difference(expected, underprovisioned)
+        deviation = _capacity_difference(expected, underprovisioned)
         if deviation is None:
-            return "capacity arithmetic exceeded supported decimal range"
-        if abs(deviation) > _REPORT_ROUNDING_GBPS:
+            return NUMERIC_RANGE_ISSUE
+        if deviation.copy_abs() > _REPORT_ROUNDING_GBPS:
             return "underprovisioned capacity conflicts with required minus allocated"
         return None
 
@@ -259,12 +290,15 @@ class DemandResults:
         summaries = []
         for run, data in included:
             observations = data.observations.get(period, ())
-            summaries.append(DemandRunSummary(
-                run, observations, data.rejected.get(period, ()),
-                _exact_sum(item.required_gbps for item in observations),
-                _exact_sum(item.satisfied_requested_gbps for item in observations),
-                _exact_sum(item.underprovisioned_gbps for item in observations),
-            ))
+            try:
+                summaries.append(DemandRunSummary(
+                    run, observations, data.rejected.get(period, ()),
+                    _exact_sum(item.required_gbps for item in observations),
+                    _exact_sum(item.satisfied_requested_gbps for item in observations),
+                    _exact_sum(item.underprovisioned_gbps for item in observations),
+                ))
+            except ResultReadError as error:
+                excluded.append((run, str(error)))
         message = ("No valid directional demand observations at the common report period."
                    if not any(item.observations for item in summaries) else "")
         return DemandSelection(period, tuple(summaries), tuple(excluded), message)

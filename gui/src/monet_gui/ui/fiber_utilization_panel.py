@@ -1,8 +1,6 @@
 """Box distributions of reported per-fiber utilization by simulation."""
 
-import math
-
-from monet_gui.ui.scientific_rendering import link_boxes, style_link_box
+from monet_gui.ui.scientific_rendering import axis_float, link_boxes, style_link_box
 from monet_gui.plot_presentation_config import resolve_presentation
 from monet_gui.ui.scientific_rendering import apply_presentation
 from matplotlib.figure import Figure
@@ -15,14 +13,6 @@ from monet_gui.ui.plot_refresh import excluded_details, labelled_notes
 from monet_gui.ui.plot_common import PlotNavigationToolbar, PlotStatus, run_legend_labels, run_display_labels, inspection_identity
 from monet_gui.ui.plot_presentation import ResponsivePlotCanvas
 from monet_gui.ui.box_inspection import box_summary_hit, rendered_box_summary, statistical_details
-
-
-def _axis_float(value):
-    try:
-        number = float(value)
-    except (OverflowError, ValueError):
-        return None
-    return number if math.isfinite(number) and (value == 0 or number != 0) else None
 
 
 class FiberUtilizationPanel(QWidget):
@@ -78,7 +68,7 @@ class FiberUtilizationPanel(QWidget):
         included = []
         omitted = []
         for summary, label in zip(selection.runs, labels, strict=True):
-            values = [number for value in summary.values if (number := _axis_float(value)) is not None]
+            values = [number for value in summary.values if (number := axis_float(value)) is not None]
             unplottable = len(summary.values) - len(values)
             if len(values) < 2:
                 reason = (f"{len(values)} plottable fiber(s); at least 2 needed"
@@ -145,7 +135,7 @@ class FiberUtilizationPanel(QWidget):
         self.canvas.presentation.set_ticks(axes, run_display_labels(
             [summary for summary, _, _, _ in included], self.active_runs))
         for index, (summary, _, _, _) in enumerate(included):
-            color = self.active_runs.appearance(summary.run).color
+            color = self.canvas.appearance.series_color(self.active_runs.appearance(summary.run).color)
             style_link_box(self.box_artists, index, color)
             axes.get_xticklabels()[index].set_color(color)
 

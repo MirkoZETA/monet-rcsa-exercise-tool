@@ -2,6 +2,8 @@
 
 import csv
 import re
+import stat
+from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
@@ -35,9 +37,27 @@ _CSV_COLUMNS = {
                 "link_indices,fiber_indices",
 }
 
+# Unconditional top-level CSV writers in the released v0.3.0 exercise tool.
+# Per-node device files are a separate family and have no completion gate.
+_V030_COMPLETED_CSVS = (
+    "connections", "lightpaths", "links", "fibers", "demands", "nodes", "devices", "p2ps",
+)
+
 
 class ResultReadError(ValueError):
     """A report is missing, unreadable, malformed, or has an unverified structure."""
+
+
+class InvalidReport(ResultReadError):
+    """A confirmed defect in required report data."""
+
+
+class ReportHeaderError(ResultReadError):
+    """The report header cannot be interpreted with the selected schema."""
+
+
+class MissingReportColumns(ReportHeaderError):
+    """Known header names with a required subset missing."""
 
 
 @dataclass(frozen=True)
@@ -57,28 +77,49 @@ class ResultReader:
     """
 
     def __init__(self, source: SavedRun | str | Path):
+        self.saved_run = source if isinstance(source, SavedRun) else None
         try:
-            directory = source.reports_dir if isinstance(source, SavedRun) else Path(source)
+            directory = self.saved_run.reports_dir if self.saved_run is not None else Path(source)
             self.reports_dir = directory.resolve()
-        except (OSError, ValueError) as error:
+        except (OSError, ValueError, RuntimeError) as error:
             raise ResultReadError(f"Cannot resolve reports directory: {error}") from error
         self._csv_cache: dict[str, CsvReport] = {}
         self._summary: str | None = None
         self._node_reports: tuple[str, ...] | None = None
+
+    def check_current(self) -> None:
+        if self.saved_run is not None:
+            try:
+                self.saved_run.check_current(reports=True)
+            except OSError as error:
+                raise ResultReadError(str(error)) from error
 
     def clear_cache(self) -> None:
         self._csv_cache.clear()
         self._summary = None
         self._node_reports = None
 
-    def _path(self, relative: str) -> Path:
+    def _contained_path(self, relative: str) -> Path:
         try:
             path = (self.reports_dir / relative).resolve()
             if not path.is_relative_to(self.reports_dir):
                 raise ResultReadError(f"Report path escapes the reports directory: {relative}")
-            if not path.is_file():
-                raise ResultReadError(f"Missing report or not a regular file: {path}")
             return path
+        except ResultReadError:
+            raise
+        except (OSError, RuntimeError, ValueError) as error:
+            raise ResultReadError(f"Cannot resolve report {relative}: {error}") from error
+
+    def _path(self, relative: str) -> Path:
+        path = self._contained_path(relative)
+        try:
+            if not stat.S_ISREG(path.stat().st_mode):
+                raise InvalidReport(f"Missing report or not a regular file: {path}")
+            return path
+        except (FileNotFoundError, NotADirectoryError) as error:
+            raise InvalidReport(f"Missing report: {relative} (required)") from error
+        except ResultReadError:
+            raise
         except OSError as error:
             raise ResultReadError(f"Cannot access report {relative}: {error}") from error
 
@@ -90,60 +131,128 @@ class ResultReader:
         if header is None:
             raise ResultReadError(f"Unsupported report path/format: {relative}")
         if relative in self._csv_cache:
+            self.check_current()
             return self._csv_cache[relative]
         return self._parse_csv(relative, expected=tuple(header.split(",")))
 
     def _parse_csv(self, relative, *, expected=None, fields=None):
         # Shared bounded-path/CSV infrastructure. Mapped callers validate their
         # metadata before supplying field declarations; legacy reads stay strict.
+        self.check_current()
         path = self._path(relative)
+        with closing(self._csv_records(path, expected=expected, fields=fields)) as records:
+            columns = next(records)
+            rows = tuple(MappingProxyType(dict(zip(columns, values, strict=True)))
+                         for values in records)
+        self.check_current()
+        report = CsvReport(path, columns, rows)
+        if fields is None:
+            self._csv_cache[relative] = report
+        return report
+
+    def _csv_records(self, path, *, expected=None, fields=None):
         try:
             with path.open("r", encoding="utf-8", newline="") as file:
                 reader = csv.reader(file, strict=True)
                 columns = next(reader, None)
                 if not columns:
-                    raise ResultReadError(f"{path}: empty CSV; expected a verified header.")
+                    raise InvalidReport(f"{path}: empty CSV; expected a verified header.")
+                if len(columns) != len(set(columns)) or any(not column or "\0" in column for column in columns):
+                    raise InvalidReport(f"{path}: duplicate or invalid CSV column names.")
                 if fields is not None:
                     declared = {f['column']: f for f in fields}
-                    if (len(columns) != len(set(columns)) or set(columns) - declared.keys()
-                            or any(f['required'] and f['column'] not in columns for f in fields)):
-                        raise ResultReadError(f'{path}: missing required or unknown CSV columns')
+                    missing = tuple(f['column'] for f in fields if f['required'] and f['column'] not in columns)
+                    unknown = set(columns) - declared.keys()
+                    if unknown:
+                        raise ReportHeaderError(f'{path}: missing required or unknown CSV columns. '
+                                                f'Unknown: {tuple(sorted(unknown))}.')
+                    if missing:
+                        raise MissingReportColumns(f'{path}: missing required CSV columns {missing}.')
                 if expected is not None and tuple(columns) != expected:
-                    raise ResultReadError(
+                    raise ReportHeaderError(
                         f"{path}: unsupported CSV header. Expected {expected!r}; got {tuple(columns)!r}."
                     )
-                rows = []
+                yield tuple(columns)
                 for values in reader:
                     if len(values) != len(columns) or any("\0" in value for value in values):
-                        raise ResultReadError(
+                        raise InvalidReport(
                             f"{path}: invalid record at line {reader.line_num}; "
                             f"expected {len(columns)} fields without NUL, got {len(values)}."
                         )
-                    rows.append(MappingProxyType(dict(zip(columns, values, strict=True))))
-        except (OSError, UnicodeError, csv.Error) as error:
+                    yield values
+        except (UnicodeError, csv.Error) as error:
+            raise InvalidReport(f"Cannot read CSV report {path}: {error}") from error
+        except OSError as error:
             raise ResultReadError(f"Cannot read CSV report {path}: {error}") from error
-        report = CsvReport(path, tuple(columns), tuple(rows))
-        if fields is None:
-            self._csv_cache[relative] = report
-        return report
+
+    def completed_output_issues(self, contract) -> tuple[str, ...]:
+        return tuple(str(error) for error in self.completed_output_errors(contract))
+
+    def completed_output_errors(self, contract) -> tuple[ResultReadError, ...]:
+        """Check structure for a new run without retaining rows or interpreting fields."""
+        issues = []
+        try:
+            self.check_summary()
+        except ResultReadError as error:
+            issues.append(error)
+        if contract.data["result_profile"] != "monet-reports/0.3.0":
+            return tuple(issues)
+        outputs = {output["id"]: output for output in contract.outputs}
+        for output_id in _V030_COMPLETED_CSVS:
+            output = outputs.get(output_id)
+            if output is None or output["format"] != "csv" or "mapping" not in output:
+                issues.append(ResultReadError(
+                    f"{output_id}: missing required CSV output definition in the backend contract."))
+                continue
+            try:
+                path = self._path(output["path"])
+                with closing(self._csv_records(path, fields=output["mapping"]["fields"])) as records:
+                    for _ in records:
+                        pass
+            except ReportHeaderError as error:
+                # This gate checks the output of the job's own declared contract.
+                issues.append(InvalidReport(str(error)))
+            except ResultReadError as error:
+                issues.append(error)
+        return tuple(issues)
 
     def read_summary(self) -> str:
         """Return summary.txt verbatim as text; no inferred network metrics."""
+        self.check_current()
         if self._summary is not None:
             return self._summary
+        self._summary = self._read_summary(retain=True)
+        return self._summary
+
+    def check_summary(self):
+        """Check the summary without retaining the file contents."""
+        self.check_current()
+        self._read_summary(retain=False)
+
+    def _read_summary(self, *, retain):
         path = self._path("summary.txt")
+        chunks = []
+        nonblank = False
         try:
             with path.open("r", encoding="utf-8", newline="") as file:
-                text = file.read()
-            if not text.strip() or "\0" in text:
-                raise ResultReadError(f"{path}: summary is empty or contains NUL.")
-        except (OSError, UnicodeError) as error:
+                for chunk in iter(lambda: file.read(65536), ""):
+                    if "\0" in chunk:
+                        raise InvalidReport(f"{path}: summary contains NUL.")
+                    nonblank = nonblank or bool(chunk.strip())
+                    if retain:
+                        chunks.append(chunk)
+            if not nonblank:
+                raise InvalidReport(f"{path}: summary is empty or contains NUL.")
+        except UnicodeError as error:
+            raise InvalidReport(f"Cannot read summary {path}: {error}") from error
+        except OSError as error:
             raise ResultReadError(f"Cannot read summary {path}: {error}") from error
-        self._summary = text
-        return text
+        self.check_current()
+        return "".join(chunks)
 
     def node_device_reports(self) -> tuple[str, ...]:
         """List immediate per-node device reports. A missing optional nodes/ is empty."""
+        self.check_current()
         if self._node_reports is not None:
             return self._node_reports
         try:
@@ -155,6 +264,7 @@ class ResultReader:
             if directory.exists() and not directory.is_dir():
                 raise ResultReadError(f"Node report path is not a directory: {directory}")
             paths = sorted(directory.glob("devices_node_*.csv"))
+            self.check_current()
             self._node_reports = tuple(
                 f"nodes/{path.name}" for path in paths
                 if re.fullmatch(r"devices_node_[0-9]+\.csv", path.name)

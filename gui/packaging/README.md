@@ -1,10 +1,9 @@
-# Native GUI builds and qualification
+# Build MONet GUI for desktop
 
-These recipes build GUI 0.1.0 with the production backend v0.3.0 contract/schema,
-contract-defined Docker topology resources (not bundled data), PyQt6 and Matplotlib's QtAgg/Agg/SVG/PDF backends. Docker is
-needed for simulations, not for building. Use a reviewed complete checkout with
-root contract files; run the commands below from its root. This guide describes
-existing build tools, not an announcement of public packages.
+These recipes build GUI 0.1.1 with the bootstrap contract and schema for
+backend v0.3.0, PyQt6 and Matplotlib's QtAgg, Agg, SVG and PDF backends. Use a
+complete source tree with the root contract files and run the commands from its
+root. Docker is required to run simulations and retrieve uncached topology data.
 
 ## Windows x86_64
 
@@ -44,7 +43,7 @@ The builder uses `requirements-linux-x86_64.lock`, binary-only hash-verified whe
 and exact environment-version checks. Output is a complete native onedir tree;
 its `.tar.gz` archive preserves links and permissions. The spec retains the
 interpreter's expat library when present to avoid the observed Conda ABI mismatch.
-No source checkout tests are build inputs. Do not cross-build Windows/macOS here.
+Build each target on its native platform.
 
 ## macOS arm64 and Intel x86_64
 
@@ -61,25 +60,30 @@ python3.12 gui/packaging/build_macos.py --arch arm64 --output /tmp/monet-arm64
 Intel uses `--arch x86_64` and a separate output directory. Each architecture uses
 its own existing wheel/hash lock, including build-only macholib. Keep the complete
 `.app`; the collector's native `ditto` archive preserves links and permissions.
-The spec derives bundle version from `gui/pyproject.toml`; confirm `0.1.0` in new
-artifacts. These are development signatures, not Developer ID/notarization or a
-Gatekeeper-acceptance guarantee. Finder Docker PATH, older macOS versions and
-interactive Docker Desktop behavior still require separate qualification.
+The spec derives the bundle version from `gui/pyproject.toml`. Confirm `0.1.1` in
+the bundle's Info.plist. The build uses ad-hoc signing. Gatekeeper can restrict
+unnotarized apps. Check Docker CLI discovery from Finder and verify interactive
+Docker Desktop use on the intended macOS version.
 
-## Existing manual native workflow
+## Native workflow and artifacts
 
-The repository's `gui-native-build-smoke.yml` workflow is manual-only and
-read-only; it prepares Windows x86_64, Ubuntu 24.04 x86_64 and both native
-macOS architectures. Each uses Python 3.12 and architecture-specific hash locks. An owner
-may dispatch it from Actions after reviewing the branch and making the workflow
-available on the default branch. It uploads application archives and manifests;
-it does not publish a release or backend image. New workflow execution requires
-owner commit/push and manual dispatch; unexecuted jobs remain NOT RUN.
+The manually dispatched `gui-native-build-smoke.yml` workflow builds on
+Windows x86_64, Ubuntu 24.04 x86_64, and both native macOS architectures.
+Each job uses Python 3.12 and an architecture-specific hash lock. The workflow
+uses read-only repository permissions.
+
+- With the default `upload_artifacts=false`, the collector runs with
+  `--reports-only`. Successful jobs upload the `reports/` directory, which
+  includes build metadata, the legal inventory and texts, checksums, and gaps.
+- With `upload_artifacts=true`, successful jobs also upload the complete
+  package, manifest and SHA-256 file as workflow artifacts.
 
 The collector checks contract/schema hashes and absence of bundled topology data, Qt/Matplotlib resources and
 macOS architecture/development signature. Its manifest records source commit,
 platform, Python/dependencies, backend/image and archive SHA-256, with separate
-build, frozen-startup, Docker and end-to-end statuses. Versioned archives use `MONet-GUI-0.1.0-<platform>-<arch>`: Windows/macOS `.zip`,
+build, frozen-startup, Docker and end-to-end statuses. The collector reads the
+GUI version from `gui/pyproject.toml`. Archives use
+`MONet-GUI-0.1.1-<platform>-<arch>`: Windows/macOS `.zip`,
 Linux `.tar.gz`, plus `<archive>.manifest.json` and `<archive>.sha256`. Each
 contains the shared `legal/` notice inventory and retained original texts.
 The collector checks their hashes but does not approve redistribution.
@@ -93,16 +97,18 @@ macOS uses the fresh runner account's otherwise absent Application Support
 record and refuses an existing active record. No HOME override is used. Local
 collection does not probe by default, and local `--probe` is refused.
 
-## User smoke checklist and diagnostics
+## Verify a native build
 
 - Start Docker Desktop with Linux containers or an accessible Linux engine.
   Check `docker --version` and `docker info`; startup must explain missing engine,
   image or permissions and offer Retry after the problem is corrected.
 - Launch the complete bundle from a different working directory. Submit a short
-  default simulation; inspect Queued/Running/Completed and its enabled View box.
-  Results are saved automatically under Documents → `MONet GUI/results`.
-- Reload via Add Existing Run, inspect Network modes and a selected node/link,
-  open Gallery plots and test hover/Details plus hide/show/name/color changes.
+  default simulation and check that **View** enables after validation. Cancel a
+  separate running job and confirm it stops. Results are saved automatically
+  under Documents → `MONet GUI/results`.
+- Rename a completed run, reopen the app and check its saved name via **Add
+  Existing Run**. Inspect a node/link and switch **Color Palette** in Single Run
+  and Multi-Run. Check **Appearance** and hover/**Details** on a Gallery plot.
 - Export SVG/PDF/PNG to a writable folder; test an invalid folder and an existing
   filename. Existing exports and the live plot must survive failures.
 - Close cleanly, reopen and reload results. Test paths with spaces/Unicode, startup
@@ -112,48 +118,26 @@ collection does not probe by default, and local `--probe` is refused.
 For failures retain OS/Python/Docker versions, manifest/build-info, exact action
 and relevant simulation logs from More actions → Simulation Diagnostics.
 Inspect a console build for Qt plugin errors. Do not post personal result data or
-credentials with diagnostics. Windows manual smoke is separate from automated
-CI; native macOS Docker Desktop qualification is not required before the initial
-educational release. CI probes do not claim either one passed.
+credentials with diagnostics. Record Windows manual smoke and interactive macOS
+Docker Desktop checks separately from the automated startup probe.
 
 Contract seed, active-copy storage and explicit update/recovery behavior are
 explained in [contract maintenance](../docs/contract-maintenance.md).
-See the [GUI quickstart](../README.md) for usage. Before distributing a native package, review GUI licensing, resource rights,
-applicable third-party notices, corresponding-source obligations and user
-replacement/relink rights. Notice collection is an inventory aid, not a
-compliance determination.
-
-Topology resources are loaded from the installed digest-pinned backend image and
-cached per image. Native bundles contain the bootstrap contract/schema, never
-backend topology JSONs or a fallback manifest. A cold cache requires Docker.
+See the [GUI quickstart](../README.md) for usage. Native bundles contain the
+bootstrap contract and schema. Topology resources come from the digest-pinned
+backend image and are cached locally.
 
 ## Release evidence and source delivery
 
-The GUI workflow keeps `upload_artifacts=false` by default. In that mode the
-collector runs with `--reports-only` and uploads only the dedicated `reports/`
-directory: build metadata, legal inventory/texts, checksums and unresolved gaps.
-No executable archive is created/uploaded. The existing explicit opt-in remains
-available only for the later owner-approved package-distribution step.
+Review the [release checklist](release-checklist.md) and
+[source and replacement instructions](rebuild-and-replace.md).
+Use the source index and SHA-256 checksums supplied with the binaries for
+the release you are verifying. A tree with subsequent edits can differ from
+the source used to build those binaries.
 
-Use [source/replacement instructions](rebuild-and-replace.md), the checksum-pinned
-[source index](source-index.json), and [release checklist](release-checklist.md).
-These reporting changes need a new native run after owner integration. Current
-passing CI logs establish installed versions; they cannot replace absent native
-inventories or prove corresponding-source/replacement compliance.
-
-For final application source, run this only in the integrated **public** repository
-at the exact commit used by the final binary jobs (never archive the private tree):
-
-```sh
-git archive --format=tar.gz --prefix=MONet-GUI-0.1.0/ RELEASE_COMMIT \
-  gui backend_contract.json backend_contract.schema.json \
-  .github/workflows/gui-native-build-smoke.yml > MONet-GUI-0.1.0-source.tar.gz
-sha256sum MONet-GUI-0.1.0-source.tar.gz
-```
-
-First confirm the public `gui/` tree contains no private tests, fixtures, caches or
-`docs/binary-distribution.md`. Update the **external release-delivery index** with
-the final commit/archive hash and verified native report hashes; the checked-in
-source catalog retains the prepared a649ae51 baseline as historical evidence.
-Keep the final sources, patches, build configuration and notices available with
-the binaries beyond the short Actions artifact retention period.
+When building packages for distribution, archive the matching application
+sources, contract and schema, build configuration, scripts and applicable
+notices from the actual build revision. Record the source revision and archive
+hashes alongside the binary and report hashes. Keep corresponding sources,
+patches, build instructions and notices available with the binaries beyond the
+workflow artifact retention period.

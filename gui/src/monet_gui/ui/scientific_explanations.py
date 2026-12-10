@@ -42,8 +42,23 @@ class ViolinPlotLegend:
         self.density_text = DENSITY_NOTE if density_text is None else density_text
         self.columns = None
         self.artist = None
+        self.density_caption = None
 
-    def apply(self, width, renderer):
+    def apply(self, width, renderer, *, visible=True):
+        if not visible:
+            if self.density and self.density_caption is None:
+                self.density_caption = self.axes.annotate('', (.5, 1.01), xycoords='axes fraction',
+                                                         ha='center', va='bottom', fontsize='small')
+            height = 0
+            if self.density_caption is not None:
+                self.density_caption.set_visible(self.density)
+                if self.density:
+                    self.density_caption.set_text(self.density_text)
+                    height = self.density_caption.get_window_extent(renderer).height
+            self.axes.set_title(self.axes.get_title(), pad=6 + height * 72 / self.axes.figure.dpi)
+            return
+        if self.density_caption is not None:
+            self.density_caption.set_visible(False)
         handles, labels = [], []
         if self.density:
             handles.extend([_Density(),Line2D([],[],color=_COLOR,linewidth=1.4),_Extrema()])

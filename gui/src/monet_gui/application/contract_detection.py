@@ -1,4 +1,4 @@
-"""Detection only. Blocking I/O is isolated here for a future worker invocation."""
+"""Contract detection and retrieval for the startup background workers."""
 from dataclasses import dataclass
 from http.client import HTTPException
 import socket
@@ -15,7 +15,7 @@ MAX_BYTES = 1024 * 1024
 
 @dataclass(frozen=True)
 class RemoteContractSource:
-    url: str | None = None  # No production default until the backend path is agreed.
+    url: str | None = None  # The startup UI supplies the official endpoint.
     timeout: float = 5.0
 
 
@@ -70,13 +70,13 @@ def _retrieve(source):
 
 
 def _retrieve_validated(source):
-    return parse_contract(_retrieve(source), source='remote contract')
+    return parse_contract(_retrieve(source), source='remote contract', require_topology=True)
 
 
 def retrieve_candidate(source: RemoteContractSource, *, expected_revision: str) -> BackendContract:
     """Re-fetch the selected revision, without storing it or preparing its image.
 
-    Blocking I/O: a future GUI caller must use a worker. ContractError (including
+    The GUI runs this blocking I/O in a worker. ContractError (including
     UnsupportedSchemaError) reports validation, transport or revision failures.
     """
     if not expected_revision:

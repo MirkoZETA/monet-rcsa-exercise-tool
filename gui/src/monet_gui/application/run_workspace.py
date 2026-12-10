@@ -6,7 +6,7 @@ from pathlib import Path
 from PyQt6.QtCore import QStandardPaths
 
 
-def ensure_results_directory(directory: Path | None = None) -> Path:
+def resolve_results_directory(directory: Path | None = None) -> Path:
     if directory is None:
         documents = QStandardPaths.writableLocation(
             QStandardPaths.StandardLocation.DocumentsLocation
@@ -32,6 +32,11 @@ def ensure_results_directory(directory: Path | None = None) -> Path:
     if any(character in str(directory) for character in (",", "\n", "\r")):
         raise ValueError("Unsupported character in Docker mount path.")
 
+    return directory
+
+
+def ensure_results_directory(directory: Path | None = None) -> Path:
+    directory = resolve_results_directory(directory)
     directory.mkdir(parents=True, exist_ok=True)
     return directory
 

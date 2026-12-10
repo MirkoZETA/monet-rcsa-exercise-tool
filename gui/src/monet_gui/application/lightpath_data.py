@@ -8,7 +8,7 @@ from types import MappingProxyType
 from typing import Mapping
 
 from monet_gui.application.network_metrics import decimal_value
-from monet_gui.application.network_results import NetworkResults
+from monet_gui.application.network_results import NetworkResults, RunNetworkData
 from monet_gui.application.result_reader import ResultReadError
 from monet_gui.application.saved_runs import SavedRun
 
@@ -147,17 +147,17 @@ class LightpathResults:
 
     def __init__(self, network_results: NetworkResults):
         self.network_results = network_results
-        self._generation = network_results.generation
-        self._cache: dict[Path, RunLightpathData] = {}
+        self._cache: dict[Path, tuple[RunNetworkData, RunLightpathData]] = {}
+
+    def discard_run(self, run: SavedRun):
+        self._cache.pop(run.directory, None)
 
     def read(self, run: SavedRun) -> RunLightpathData:
         network = self.network_results.read(run)
         topology = self.network_results.topology_for(run)
-        if self._generation != self.network_results.generation:
-            self._cache.clear()
-            self._generation = self.network_results.generation
-        if run.directory in self._cache:
-            return self._cache[run.directory]
+        cached = self._cache.get(run.directory)
+        if cached is not None and cached[0] is network:
+            return cached[1]
         reader = self.network_results.reader_for(run)
         report = self.network_results.report_for(run, 'lightpaths', {**{k:('integer','') for k in ('report_period','connection_id','src_id','dst_id')}, 'lp_type':('string',''), 'is_active':('boolean',''), **{k:('decimal',u) for k,u in {'route_length_km':'km','gsnr_db':'dB','gsnr_operational_margin_db':'dB','bitrate_gbps':'Gbps','bandwidth_ghz':'GHz'}.items()}})
         rows = report.rows if report is not None else reader.read_csv('lightpaths.csv').rows
@@ -228,11 +228,14 @@ class LightpathResults:
         except ResultReadError:
             self.network_results.invalidate_run(run)
             raise
+        if not periods and self.network_results.admitted_data is not None and self.network_results.admitted_data(run):
+            # A validated header-only report is empty at each usable Network period.
+            periods = network.periods
         data = RunLightpathData(
             frozenset(periods & network.periods),
             MappingProxyType({period: tuple(items) for period, items in observations.items()}),
             MappingProxyType(backups))
-        self._cache[run.directory] = data
+        self._cache[run.directory] = (network, data)
         return data
 
     def select(self, runs: tuple[SavedRun, ...]) -> LightpathSelection:

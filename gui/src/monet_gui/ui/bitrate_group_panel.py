@@ -3,11 +3,7 @@
 from monet_gui.plot_presentation_config import resolve_presentation
 from monet_gui.ui.scientific_rendering import apply_presentation
 from matplotlib.figure import Figure
-from matplotlib.patheffects import AbstractPathEffect
-from matplotlib.text import Text
-from matplotlib.transforms import Bbox
-from matplotlib.patches import Rectangle, Patch
-from matplotlib.ticker import MaxNLocator, StrMethodFormatter
+from matplotlib.patches import Rectangle
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
@@ -19,7 +15,7 @@ from monet_gui.ui.plot_presentation import ResponsivePlotCanvas
 
 
 from monet_gui.ui.scientific_rendering import (
-    CATEGORY_COLORS, _SegmentGap, _SegmentCount, _IntegerCountLocator,
+    CATEGORY_COLORS, _SegmentCount,
     bitrate_segments, bitrate_axes, bitrate_total,
 )
 
@@ -137,7 +133,7 @@ class BitrateGroupPanel(QWidget):
         apply_presentation(axes,self.presentation)
         self.canvas.presentation.set_ticks(axes, run_display_labels(runs, self.active_runs))
         for tick, summary in zip(axes.get_xticklabels(), runs, strict=True):
-            color = self.active_runs.appearance(summary.run).color
+            color = self.canvas.appearance.series_color(self.active_runs.appearance(summary.run).color)
             tick.set_color(color)
             self._outlines[summary.run.directory].set_edgecolor(color)
             if summary.run.directory in self._zero_markers:
@@ -194,7 +190,7 @@ class BitrateGroupPanel(QWidget):
                            f"{counts.out_of_range} out of range, {counts.invalid} invalid bitrate")
         note = (f"Period {selection.period} · provisioned working paths (inactive included; backup excluded). "
                 f"Bands left to right: [100,200), [200,350), [350,500), [500,600] {self.presentation.unit}. "
-                "Fixed light-to-dark blues encode increasing bitrate; run colors label simulations. "
+                "Fixed category colors identify bitrate intervals; run colors label simulations. "
                 + "; ".join(details) + ".")
         if not any(self._totals[summary.run.directory] for summary in selection.runs):
             note += " Zero counted lightpaths in the defined bands; diamonds mark zero totals."

@@ -9,6 +9,8 @@ from hashlib import sha256
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from PyQt6.QtGui import QCursor
 from PyQt6.QtWidgets import QToolTip
+from monet_gui.plot_presentation_config import PlotAppearance
+from monet_gui.ui.scientific_rendering import apply_legend_visibility
 
 
 def _width(text, renderer, font):
@@ -70,11 +72,16 @@ class ResponsivePlotCanvas(FigureCanvasQTAgg):
 
     def __init__(self, figure):
         super().__init__(figure)
+        self.appearance = PlotAppearance()
+        self.plot_id = None
         self.presentation = PlotPresentation(self)
         self.mpl_connect("figure_leave_event", self.clear_hover_tooltip)
 
     def draw(self):
         self.presentation.apply()
+        axes = self.presentation.axes
+        if self.appearance.show_grid is not None and axes is not None:
+            axes.grid(self.appearance.show_grid, axis='y')
         super().draw()
 
     def set_hover_tooltip(self, text):
@@ -192,10 +199,15 @@ class PlotPresentation:
             for tick in axes.get_xticklabels():
                 tick.set_rotation(0)
                 tick.set_parse_math(False)
+        visible = self.canvas.appearance.show_legend
         if self.box_legend is not None:
-            self.box_legend.apply(width, renderer)
+            if visible:
+                self.box_legend.apply(width, renderer)
+            else:
+                axes.set_title(axes.get_title(), pad=6)
         if self.violin_legend is not None:
-            self.violin_legend.apply(width, renderer)
+            self.violin_legend.apply(width, renderer, visible=visible)
+        apply_legend_visibility(axes, visible, self.canvas.plot_id)
         if self.percent_caption is not None:
             self.percent_caption.apply(width, renderer)
         if self.population_caption is not None:

@@ -1,3 +1,4 @@
+import os
 import sys
 
 from PyQt6.QtWidgets import QApplication
@@ -9,6 +10,14 @@ from monet_gui.application.restart import launch_restart
 
 
 def main() -> None:
+    # VS Code Snap's schemas can make GTK abort during Qt's Wayland initialization.
+    if (sys.platform == 'linux' and os.environ.get('SNAP_NAME') == 'code'
+            and (os.environ.get('WAYLAND_DISPLAY') or os.environ.get('XDG_SESSION_TYPE') == 'wayland')):
+        schema_paths = os.environ.get('XDG_DATA_DIRS', '').split(os.pathsep)
+        schema_paths.append(os.environ.get('GSETTINGS_SCHEMA_DIR', ''))
+        if any('/snap/code/' in path for path in schema_paths):
+            os.environ.setdefault('QT_QPA_PLATFORMTHEME', 'generic')
+
     app = QApplication(sys.argv)
     apply_light_theme(app)
 

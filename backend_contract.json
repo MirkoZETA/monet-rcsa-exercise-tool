@@ -8,7 +8,7 @@
   "docker": {
     "image": "ghcr.io/mirkozeta/monet-rcsa-exercise-tool@sha256:f5cb51337be68bd80f968947f0613e461a490dca5f166392842cd0317d452b83"
   },
-  "description": "MONet production backend v0.3.0: seven topologies, five spectrum allocation algorithms, typed scientific reports and eleven educational plots.",
+  "description": "MONet production backend v0.3.0: six topologies, five spectrum allocation algorithms, typed scientific reports and eleven educational plots.",
   "parameters": [
     {
       "id": "network",
