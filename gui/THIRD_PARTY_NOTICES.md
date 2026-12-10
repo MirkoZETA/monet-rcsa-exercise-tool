@@ -1,12 +1,10 @@
 # Third-party notices and distribution boundaries
 
 Original GUI contributions are licensed under GPL-3.0-only;
-see [LICENSING.md](LICENSING.md). Dependencies are installed separately when building from source;
-the source allowlist does not vendor their Python code, native libraries or fonts.
-A frozen package does redistribute collected components and needs their original
-notices/texts and applicable source/replacement information inside or alongside
-the complete package. This document is a concise inventory and release checklist,
-not a substitute for those texts or a completed binary redistribution review.
+see [LICENSING.md](LICENSING.md). Building from source installs dependencies
+separately. Frozen packages include selected Python modules, native libraries
+and fonts. Consult the package's original notices and the source and replacement
+materials distributed with that release.
 
 ## Backend and topology resources
 
@@ -16,19 +14,15 @@ Topolib data copies or fallback manifest. Resource data is obtained from the
 installed contract-pinned image and retained in an image-scoped local user cache.
 This is not a grant of dataset rights or permission to redistribute cached data.
 
-The bootstrap catalog omits Germany-50nodes. No runtime blocklist exists: existing
-active/previous contracts and future compatible catalogs retain the normal
-contract lifecycle. The earlier SNDlib/DT-50 provenance question remains unresolved;
-removing GUI-distributed copies does not settle upstream rights, authorize Docker
-image redistribution or permit copying historical test fixtures into a release.
-General dependency notices below remain required for the GUI binaries.
+The bundled contract omits Germany-50nodes. The provenance and redistribution
+rights of the SNDlib/DT-50 data remain unresolved. Check dataset and Docker image
+rights independently before redistributing either.
 
-## Runtime components observed in an existing Linux frozen package
+## Reference dependency inventory
 
-The executable archive, collected files and build-version evidence were inspected
-without launching or rebuilding the application. This reference uses CPython
-3.13.18; it is not an exact inventory of Windows/macOS packages. Native lock files
-can select different versions, so repeat notice checks on each final archive.
+This inventory describes an earlier Linux build with CPython 3.13.18. For the
+shipped versions, native files and original notices, consult the inventory
+and supplemental notices supplied with your release and platform.
 
 | Component | Reference version | License/notice family to retain |
 | --- | --- | --- |
@@ -50,12 +44,10 @@ and Pillow image codecs (including JPEG, TIFF, WebP, AVIF, OpenJPEG, LCMS and
 compression libraries). A pip dependency list alone does not cover these files.
 Do not infer permission or source obligations from the filename alone.
 
-Current recipes collect available original notices, including font redistribution
-README conditions as well as principal license texts, through one shared
-build-time helper, based on files actually selected by PyInstaller. Each new
-package contains a hash-verified `legal/manifest.json`; unavailable attribution
-and source/replacement obligations remain items requiring review before
-distribution; the generated manifest is not a compliance determination.
+The build collects available original notices for files selected by PyInstaller,
+including font redistribution conditions and full license texts. The package's
+`legal/manifest.json` records file hashes. Review missing attribution and
+applicable source and replacement obligations before distribution.
 
 PyInstaller, hooks-contrib, altgraph and platform-specific macholib/pefile/
 pywin32-ctypes are build tools, not application imports in the inspected archive.
@@ -64,15 +56,13 @@ PyInstaller's bootloader/runtime hooks are present: consider its
 assuming every build dependency is shipped. setuptools was absent from the
 reference archive. tzdata is in native locks but was not collected in this
 reference; inspect each final package instead of treating its installation as
-proof of redistribution. SciPy was neither installed nor included in the inspected
-reference archive. NumPy's `libscipy_openblas` filename denotes its bundled BLAS
-library, not a bundled SciPy Python distribution. The shared collector includes
-SciPy notices only if a future build actually selects SciPy files.
+proof of redistribution. SciPy was absent from the reference archive. NumPy's `libscipy_openblas`
+filename identifies its bundled BLAS library.
 
 ## Before distributing frozen binaries
 
-1. Tie the complete archive to the reviewed public source commit and build scripts.
-   Include approved GUI license/scope and applicable dependency copyright notices,
+1. Tie the complete archive to the actual build revision and build scripts.
+   Include the GUI license and scope and applicable dependency copyright notices,
    original full license/exception texts and font/native-library notices.
 2. Provide the corresponding source and build/install information required for
    the covered work, including applicable PyQt/Qt source access. A GUI-only source
@@ -90,7 +80,5 @@ Useful primary guidance: [PyQt licensing](https://www.riverbankcomputing.com/sof
 [Matplotlib license](https://matplotlib.org/stable/project/license.html),
 [Python license](https://docs.python.org/3/license.html).
 
-Prepared source checksums and library replacement/rebuild instructions accompany
-this document under [packaging/rebuild-and-replace.md](packaging/rebuild-and-replace.md).
-They identify prepared upstream materials and outstanding native evidence; their
-presence does not establish that binary redistribution obligations are complete.
+See the [source delivery and library replacement guide](packaging/rebuild-and-replace.md)
+for checksum verification and instructions for compatible modified libraries.

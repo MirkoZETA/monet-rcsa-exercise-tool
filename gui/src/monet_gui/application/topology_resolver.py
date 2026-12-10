@@ -28,12 +28,9 @@ class TopologyResolver:
     def __init__(self, contract, *, asset_root=None, resources=None):
         try:
             validated = parse_contract(json.dumps(contract.data).encode())
+            parameter = validated.topology_parameter()
         except (ValueError, TypeError, RecursionError) as error:
             raise TopologyError(f'Invalid topology contract: {error}') from error
-        parameters = [p for p in validated.parameters if p.get('resource_ref') == 'topologies']
-        if len(parameters) != 1:
-            raise TopologyError('Topology catalog requires exactly one topology choice parameter.')
-        parameter = parameters[0]
         self.parameter_id = parameter['id']
         choices = {c['id']: c for c in parameter['choices']}
         self.entries = tuple(TopologyResource(r['id'], choices[r['id']]['token'],
@@ -86,6 +83,9 @@ class TopologyResolver:
 
     def clear_cache(self):
         self._cache.clear()
+
+    def cached(self, topology_id):
+        return self._cache.get(topology_id)
 
     def id_for_run(self, run):
         """Resolve existing metadata under this catalog; reject conflicting identities.

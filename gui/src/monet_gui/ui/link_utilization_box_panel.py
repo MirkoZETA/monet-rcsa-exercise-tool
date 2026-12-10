@@ -112,14 +112,14 @@ class LinkUtilizationBoxPanel(QWidget):
         self.canvas.presentation.set_box_legend(axes,self.presentation.legend_labels)
         apply_presentation(axes,self.presentation)
         for index, (series, _) in enumerate(included):
-            color = self.active_runs.appearance(series.run).color
+            color = self.canvas.appearance.series_color(self.active_runs.appearance(series.run).color)
             style_link_box(self.box_artists, index, color)
         labels = run_display_labels([series for series, _ in included], self.active_runs)
         if set_ticks:
             axes.set_xticks(range(1, len(included) + 1), labels)
         self.canvas.presentation.set_ticks(axes, labels)
         for tick, (series, _) in zip(axes.get_xticklabels(), included, strict=True):
-            tick.set_color(self.active_runs.appearance(series.run).color)
+            tick.set_color(self.canvas.appearance.series_color(self.active_runs.appearance(series.run).color))
 
     def _update_status(self, result, included, omitted, excluded):
         counts = [f"{label}: n={self._observation_counts[series.run.directory]}"

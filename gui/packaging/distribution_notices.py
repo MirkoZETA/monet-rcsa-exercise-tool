@@ -1,7 +1,7 @@
-"""Collect legal texts for files selected by PyInstaller, not every host package.
+"""Collect legal texts for dependencies selected by PyInstaller.
 
-Build-time only. The inventory supports distribution review; it is not a
-compliance approval. No application imports, topology policy, downloads or private tests.
+The build-time inventory ties notices to package and file identities.
+Review the applicable source delivery and replacement requirements separately.
 """
 import hashlib
 from importlib import metadata

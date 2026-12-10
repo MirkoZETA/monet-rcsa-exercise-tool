@@ -14,6 +14,7 @@ from monet_gui.application.network_metrics import (
     MAP_METRICS, MetricSpread, decimal_text, difference_text, metric_spreads,
 )
 from monet_gui.application.topology import Topology
+from monet_gui.ui.scientific_palette import ZERO_SPREAD_NOTE
 
 
 def _attribute_text(value):
@@ -322,6 +323,8 @@ class TopologyInspector(QWidget):
             lines.append(f"Minimum: {decimal_text(summary.minimum)} {metric.unit} · "
                          f"Maximum: {decimal_text(summary.maximum)} {metric.unit} · "
                          f"Spread: {decimal_text(summary.spread)} {metric.difference_unit}")
+            if summary.spread == 0:
+                lines.append(ZERO_SPREAD_NOTE)
             maxima = ", ".join(names[directory] for directory in summary.maximum_runs)
             lines.append(("Unique maximum: " if len(summary.maximum_runs) == 1 else "Tied maximum: ") + maxima)
         self.spread_summary.setText("\n".join(lines))

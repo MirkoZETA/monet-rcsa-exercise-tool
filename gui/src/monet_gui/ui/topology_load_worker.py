@@ -67,6 +67,9 @@ class GalleryTopologyPreparation(QObject):
             worker.launch()
         return f'Loading topology {topology_id}…'
 
+    def error(self, topology_id):
+        return self._errors.get(topology_id)
+
     @pyqtSlot()
     def _settled(self):
         worker = self.sender()

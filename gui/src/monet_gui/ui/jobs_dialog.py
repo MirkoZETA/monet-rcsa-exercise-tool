@@ -43,7 +43,7 @@ class JobsDialog(QDialog):
         self.table.selectRow(len(self.manager.jobs)-1)
 
     def _schedule(self, *_):
-        if not self._refresh_timer.isActive():
+        if self.isVisible() and not self._refresh_timer.isActive():
             self._refresh_timer.start(50)
 
     def selected_job(self):
@@ -81,3 +81,7 @@ class JobsDialog(QDialog):
     def showEvent(self,event):
         self.refresh()
         super().showEvent(event)
+
+    def hideEvent(self, event):
+        self._refresh_timer.stop()
+        super().hideEvent(event)

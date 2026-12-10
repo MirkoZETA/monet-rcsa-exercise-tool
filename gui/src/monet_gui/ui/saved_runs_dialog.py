@@ -13,19 +13,21 @@ class SavedRunsDialog(QDialog):
         self.resize(850, 400)
         self.runs = runs
         layout = QVBoxLayout(self)
-        self.table = QTableWidget(len(runs), 3, self)
-        self.table.setHorizontalHeaderLabels(["Run ID", "Created", "Parameters"])
+        self.table = QTableWidget(len(runs), 4, self)
+        self.table.setHorizontalHeaderLabels(["Display Name", "Run ID", "Created", "Parameters"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
+        self.table.setColumnWidth(0, 190)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         for row, run in enumerate(runs):
             parameters = ", ".join(f"{key}={value}" for key, value in run.parameters.items())
-            for column, text in enumerate((run.run_id, run.created_at, parameters)):
+            for column, text in enumerate((run.display_name, run.run_id, run.created_at, parameters)):
                 item = QTableWidgetItem(text)
-                item.setToolTip(f"{run.directory}\n{parameters}")
+                item.setToolTip(f"{text}\n{run.directory}\n{parameters}")
                 self.table.setItem(row, column, item)
         layout.addWidget(self.table)
         self.buttons = QDialogButtonBox(

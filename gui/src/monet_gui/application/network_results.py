@@ -53,7 +53,7 @@ def _integer(value, field):
 
 
 class NetworkResults:
-    """Retain one ResultReader and successful indexed snapshot per saved directory.
+    """Retain one ResultReader and indexed result for each imported run snapshot.
 
     Compatibility requires an explicit recorded backend network token plus valid
     report identities. Missing rows are allowed; unknown IDs, conflicting link
@@ -65,6 +65,7 @@ class NetworkResults:
         self.topology_resolver = topology_resolver
         self.per_run_topology = False  # Gallery opts in; Network modes retain explicit binding.
         self.prepare_topology = None  # Optional GUI boundary; no Docker work here.
+        self.admitted_data = None
         self._validated_topologies = {}
         self.contract = contract
         self.generation = 0
@@ -83,22 +84,35 @@ class NetworkResults:
         return True
 
     def reader_for(self, run):
-        if run.directory not in self._readers:
+        directory = run.directory
+        admission = self.admitted_data(run) if self.admitted_data is not None else None
+        reader = self._readers.get(directory)
+        if reader is None or reader.saved_run is not run:
             reader = ResultReader(run)
-            if self.contract is not None and self.contract.data['result_profile'] == 'monet-reports/0.3.0':
+            reader.check_current()
+            self._data.pop(directory, None)
+            self._validated_topologies.pop(directory, None)
+            self._normalized.pop(directory, None)
+            if (admission is None and self.contract is not None
+                    and self.contract.data['result_profile'] == 'monet-reports/0.3.0'):
                 from monet_gui.application.normalized_reports import NormalizedReports
-                self._normalized[run.directory] = NormalizedReports(reader, self.contract)
-            self._readers[run.directory] = reader
-        return self._readers[run.directory]
+                self._normalized[directory] = NormalizedReports(reader, self.contract)
+            self._readers[directory] = reader
+        else:
+            reader.check_current()
+        return reader
 
     def normalized_for(self, run):
         self.reader_for(run)
         return self._normalized.get(run.directory)
 
     def report_for(self, run, output, requirements):
+        admission = self.admitted_data(run) if self.admitted_data is not None else None
+        if admission is not None:
+            return admission.read(self.reader_for(run), output).require(requirements)
         facade = self.normalized_for(run)
         if facade is None:
-            return None  # Unchanged startup path, removed with seed activation.
+            return None  # Without a contract, callers read the raw report.
         return facade.read(output).require(requirements)
 
     def clear_cache(self):
@@ -125,6 +139,9 @@ class NetworkResults:
     def topology_for(self, run):
         """Gallery validates each run independently; Network modes stay bound."""
         if self.per_run_topology:
+            admission = self.admitted_data(run) if self.admitted_data is not None else None
+            if admission is not None:
+                return admission.topology
             try:
                 return self.topology_resolver.load_for_run(run)
             except TopologyPending as error:
@@ -138,7 +155,13 @@ class NetworkResults:
             raise ResultReadError("Topology resource is loading or unavailable.")
         return self.topology
 
+    def discard_run(self, run):
+        for cache in (self._readers, self._normalized, self._data, self._validated_topologies):
+            cache.pop(run.directory, None)
+
     def read(self, run: SavedRun) -> RunNetworkData:
+        if self.admitted_data is not None:
+            self.admitted_data(run, fresh=True)
         topology = self.topology_for(run)
         if run.status != "completed":
             raise ResultReadError("Simulation is not successfully completed.")
@@ -156,16 +179,16 @@ class NetworkResults:
         if network != topology.identifier:
             raise ResultReadError(f"Incompatible topology: recorded network {network!r}; "
                                   f"the map represents {topology.identifier!r}.")
+        reader = self.reader_for(run)
         if (run.directory in self._data
                 and self._validated_topologies.get(run.directory) is topology):
             return self._data[run.directory]
         if run.directory in self._data:
             self.generation += 1  # A changed graph must also invalidate dependent domain indexes.
-        reader = self.reader_for(run)
         indexed = []
         source_rows, source_columns = {}, {}
         for output, id_field in (("nodes", "node_id"), ("links", "link_id")):
-            filename = output + ".csv"  # Only for the deferred unmapped startup path.
+            filename = output + ".csv"
             records = {}
             requirements = {k: ('integer','') for k in
                 (('report_period','node_id','trx_count','wss_count','mux_demux_count') if output=='nodes'

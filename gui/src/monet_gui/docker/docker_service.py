@@ -23,7 +23,6 @@ class DockerService(QObject):
 
         self._process = QProcess(self)
         self._stage = None
-        self._cli_version = ""
         self._timed_out = False
 
         self._timeout = QTimer(self)
@@ -39,11 +38,14 @@ class DockerService(QObject):
     def is_checking(self) -> bool:
         return self._stage is not None
 
+    @property
+    def is_settled(self) -> bool:
+        return not self.is_checking and self._process.state() == QProcess.ProcessState.NotRunning
+
     def check_docker(self, *, allow_pull: bool = True) -> None:
         if self._stage is not None:
             return
 
-        self._cli_version = ""
         self._allow_pull = allow_pull
         self.image_id = None
         self._pulled = False
@@ -55,6 +57,8 @@ class DockerService(QObject):
         self._timed_out = False
 
         self.stage_started.emit(stage)
+        if self._stage != stage:
+            return
 
         timeout_ms = 600_000 if stage == "pull" else (10_000 if stage == "cli" else 30_000)
 
@@ -75,6 +79,8 @@ class DockerService(QObject):
 
         if self._stage == "pull":
             self._read_pull_progress()
+            if self._stage is None:
+                return
 
         output = bytes(
             self._process.readAllStandardOutput()
@@ -110,8 +116,9 @@ class DockerService(QObject):
             return
 
         if self._stage == "cli":
-            self._cli_version = output
             self.stage_finished.emit("cli", True, output)
+            if self._stage is None:
+                return
             self._start_stage(
                 "engine",
                 ["info", "--format", "{{.OSType}}"]
@@ -128,12 +135,16 @@ class DockerService(QObject):
             self.stage_finished.emit(
                 "engine", True, "Linux engine available"
             )
+            if self._stage is None:
+                return
 
             self._inspect_image()
             return
 
         if self._stage == "pull":
             self.stage_finished.emit("pull", True, "Download complete; verifying image...")
+            if self._stage is None:
+                return
             self._inspect_image()
             return
 
@@ -162,6 +173,8 @@ class DockerService(QObject):
                 f"{os_name}/{architecture}, "
                 f"ID: {image_id[:19]}...",
             )
+            if self._stage is None:
+                return
 
             self._finish(
                 True,
@@ -198,7 +211,8 @@ class DockerService(QObject):
             return
 
         self.stage_finished.emit(self._stage, False, message)
-        self._finish(False, message)
+        if self._stage is not None:
+            self._finish(False, message)
 
     def _finish(self, success: bool, message: str) -> None:
         self._timeout.stop()

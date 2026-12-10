@@ -70,8 +70,8 @@ def normalize_metric(metric: MapMetric, value: str | int | float | Decimal | Non
         raise ValueError("Display references must be finite with minimum < maximum.")
     if isinstance(value, bool) or not isinstance(value, (str, int, float, Decimal)):
         return NormalizedMetric(None, None, None, "invalid")
-    # This new API accepts numeric inputs as well as raw report strings; the
-    # existing report/difference readers retain their current behavior.
+    # Normalize numeric inputs and raw report strings for display.
+    # The report readers parse their own inputs independently.
     context = Context(prec=28, rounding=ROUND_HALF_EVEN, Emin=MIN_EMIN, Emax=MAX_EMAX)
     try:
         number = Decimal(str(value), context=context)
@@ -120,11 +120,6 @@ def magnitude_fraction(value: float, minimum: float, maximum: float) -> float:
     # Scale first so subtraction cannot overflow for large finite values.
     scale = max(abs(minimum), abs(maximum))
     return (value / scale - minimum / scale) / (maximum / scale - minimum / scale)
-
-
-def value_text(value: float) -> str:
-    text = str(value)
-    return text[:-2] if text.endswith(".0") else text
 
 
 def decimal_value(raw: str | Decimal | int | float | None) -> Decimal | None:

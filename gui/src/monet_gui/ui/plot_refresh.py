@@ -51,8 +51,8 @@ class PlotRefreshCoordinator(QObject):
         runs = self.active_runs.runs
         # Metadata is a read-only JSON snapshot. Copying it also detects a caller
         # emitting changed after a relevant metadata edit, without touching CSVs.
-        data = tuple((run.directory, id(run), deepcopy(run.metadata),
-                      self.active_runs.appearance(run).visible) for run in runs)
+        data = (bool(runs), tuple((run.directory, id(run), deepcopy(run.metadata))
+                                  for run in self.active_runs.visible_runs))
         appearance = tuple((run.directory, self.active_runs.appearance(run).display_name,
                             self.active_runs.appearance(run).color) for run in runs)
         return data, appearance
@@ -66,6 +66,10 @@ class PlotRefreshCoordinator(QObject):
         return state is not None and (state.data != self.data_revision or
                                       state.appearance != self.appearance_revision)
 
+    def sync_selection(self):
+        """Close the gap before queued UI updates when freshness changes during export."""
+        self._invalidate()
+
     def register(self, panel):
         if panel in self._panels or not callable(getattr(panel, 'refresh', None)):
             return
@@ -74,6 +78,8 @@ class PlotRefreshCoordinator(QObject):
         self._panels[panel] = state
         panel.destroyed.connect(self._destroyed)
         try:
+            if not self.active_runs.recheck():
+                self._invalidate()
             self._update(panel)
         except Exception:
             self.unregister(panel)
@@ -125,6 +131,8 @@ class PlotRefreshCoordinator(QObject):
 
     def _refresh_active(self):
         if self._active is not None:
+            if not self.active_runs.recheck():
+                self._invalidate()
             self._update(self._active)
 
     def _update(self, panel):

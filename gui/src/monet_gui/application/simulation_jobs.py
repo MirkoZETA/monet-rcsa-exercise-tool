@@ -8,14 +8,13 @@ from types import MappingProxyType
 from typing import Mapping
 from uuid import uuid4
 
-from PyQt6.QtCore import QObject, QCoreApplication, QProcess, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QObject, QCoreApplication, QThread, QTimer, pyqtSignal
 
 from monet_gui.contract_storage import load_active_contract
 from monet_gui.application.run_workspace import ensure_results_directory
 from monet_gui.application.saved_runs import SavedRun, read_saved_run
 from monet_gui.application.simulation_config import build_simulator_arguments
 from monet_gui.application.simulator_runner import SimulatorRunner
-from monet_gui.backend_contract import load_contract, local_contract_path
 
 LOG_TAIL_LIMIT = 65536
 
@@ -40,6 +39,7 @@ class SimulationJob:
     message: str = ''
     error: str | None = None
     log_tail: str = ''
+    invalid_report: str | None = None
 
 
 class JobManager(QObject):
@@ -58,6 +58,7 @@ class JobManager(QObject):
             raise ValueError('Maximum concurrency must be a positive integer.')
         self._max_concurrency = max_concurrency
         self._dispatching = False
+        self._reported_busy = False
         self.contract = contract if contract is not None else load_active_contract()
         self.results_dir = results_dir
         self._runner_factory = runner_factory or SimulatorRunner
@@ -87,6 +88,12 @@ class JobManager(QObject):
     def is_busy(self):
         return bool(self._active or self._queue)
 
+    def _notify_busy(self):
+        busy = self.is_busy
+        if busy != self._reported_busy:
+            self._reported_busy = busy
+            self.busy_changed.emit(busy)
+
     def prepare_storage(self):
         self._check_thread()
         self.results_dir = ensure_results_directory(self.results_dir)
@@ -98,15 +105,42 @@ class JobManager(QObject):
         build_simulator_arguments(contract, selections, runtime_paths={'output_folder':'/results/reports'})
         configuration = MappingProxyType({**contract.defaults, **deepcopy(selections or {})})
         job = SimulationJob(str(uuid4()), configuration, created_at=_now())
-        was_busy = self.is_busy
         self._jobs[job.job_id] = job
         self._contracts[job.job_id] = contract
         self._queue.append(job.job_id)
-        if not was_busy:
-            self.busy_changed.emit(True)
+        self._notify_busy()
         self.job_added.emit(job.job_id)
         QTimer.singleShot(0, self._dispatch)
         return job
+
+    def can_cancel(self, job_id):
+        job = self._jobs.get(job_id)
+        if job is None or job_id in self._finalizing:
+            return False
+        if job.status == 'Queued':
+            return job_id in self._queue
+        runner = self._runners.get(job_id)
+        return job.status == 'Running' and (runner is None or runner.can_cancel)
+
+    def cancel(self, job_id):
+        self._check_thread()
+        if not self.can_cancel(job_id):
+            return False
+
+        if self._jobs[job_id].status == 'Queued':
+            self._queue.remove(job_id)
+            self._contracts.pop(job_id)
+            job = self._change(job_id, status='Cancelled', phase='Finished', finished_at=_now(),
+                               configuration=MappingProxyType({}), message='Cancelled while queued.')
+            self.job_finished.emit(job_id, job)
+            self._notify_busy()
+            return True
+
+        runner = self._runners.get(job_id)
+        if runner is not None and not runner.request_cancel():
+            return False
+        self._change(job_id, status='Cancelling', phase='Cancelling', message='Cancellation requested.')
+        return True
 
     def _dispatch(self):
         if self._dispatching:
@@ -127,7 +161,7 @@ class JobManager(QObject):
         return job
 
     def _live(self, job_id):
-        return job_id in self._active and self._jobs[job_id].status == 'Running'
+        return job_id in self._active and self._jobs[job_id].status in {'Running', 'Cancelling'}
 
     def _paths(self, job_id):
         runner = self._runners.get(job_id)
@@ -143,6 +177,10 @@ class JobManager(QObject):
         if job_id not in self._active or self._jobs[job_id].status != 'Queued':
             return
         self._change(job_id, status='Running', phase='Preparation', started_at=_now())
+        if self._jobs[job_id].status == 'Cancelling':
+            self._contracts.pop(job_id)
+            self._finish(job_id, False, 'Cancelled before preparation.', cancelled=True)
+            return
         try:
             runner = self._runner_factory(self, results_dir=self.results_dir,
                                           contract=self._contracts.pop(job_id))
@@ -151,17 +189,20 @@ class JobManager(QObject):
             runner.status_changed.connect(lambda message, key=job_id: self._status(key, message))
             runner.log_received.connect(lambda stream, text, key=job_id: self._log(key, stream, text))
             runner.run_finished.connect(lambda ok, message, key=job_id: self._finish(key, ok, message))
-            runner.start_smoke_test(dict(self._jobs[job_id].configuration))
+            if self._jobs[job_id].status == 'Cancelling':
+                self._finish(job_id, False, 'Cancelled before preparation.', cancelled=True)
+            else:
+                runner.start_smoke_test(dict(self._jobs[job_id].configuration))
         except Exception as error:
             # A failed execution context must not strand its slot or neighbours.
             self._finish(job_id, False, str(error))
 
     def _phase(self, job_id, phase):
-        if self._live(job_id):
+        if self._live(job_id) and self._jobs[job_id].status == 'Running':
             self._change(job_id, phase=phase, **self._paths(job_id))
 
     def _status(self, job_id, message):
-        if self._live(job_id):
+        if self._live(job_id) and self._jobs[job_id].status == 'Running':
             self._change(job_id, message=message, **self._paths(job_id))
 
     def _log(self, job_id, stream, text):
@@ -172,19 +213,22 @@ class JobManager(QObject):
         self._change(job_id, log_tail=tail)
         self.job_log.emit(job_id, stream, chunk)
 
-    def _finish(self, job_id, success, message):
+    def _finish(self, job_id, success, message, *, cancelled=False):
         if not self._live(job_id) or job_id in self._finalizing:
             return
         self._finalizing.add(job_id)
+        runner = self._runners.get(job_id)
+        cancelled = cancelled or (runner is not None and runner.cancelled)
         self._change(job_id, phase='Finalization', **self._paths(job_id))
         root = self._jobs[job_id].workspace_root
-        saved = read_saved_run(root) if success and root is not None else None
+        saved = read_saved_run(root, include_report_candidates=True) if success and root is not None else None
         if success and saved is None:
             success = False
             message += ' | Saved result is not eligible for visualization.'
-        job = self._change(job_id, status='Completed' if success else 'Failed',
+        job = self._change(job_id, status='Completed' if success else 'Cancelled' if cancelled else 'Failed',
                            phase='Finished', finished_at=_now(), saved_result=saved,
-                           message=message, error=None if success else message)
+                           message=message, error=None if success or cancelled else message,
+                           invalid_report=getattr(runner, 'invalid_report', None) if not cancelled else None)
         self.job_finished.emit(job_id, job)
         # Keep capacity through every terminal observer and the runner's return.
         QTimer.singleShot(0, lambda key=job_id: self._release(key))
@@ -193,13 +237,11 @@ class JobManager(QObject):
         if job_id not in self._active:
             return
         runner = self._runners.get(job_id)
-        if runner is not None and (runner._process.state() != QProcess.ProcessState.NotRunning
-                                   or runner.docker_service.is_checking):
+        if runner is not None and not runner.is_settled:
             QTimer.singleShot(20, lambda key=job_id: self._release(key))
             return
         self._active.remove(job_id)
         self._finalizing.discard(job_id)
         if self._queue:
             QTimer.singleShot(0, self._dispatch)
-        if not self.is_busy:
-            self.busy_changed.emit(False)
+        self._notify_busy()

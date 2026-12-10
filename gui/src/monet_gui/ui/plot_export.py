@@ -6,19 +6,11 @@ import tempfile
 from matplotlib import rc_context
 
 
-FILTERS = 'SVG (*.svg);;PDF (*.pdf);;PNG (*.png)'
 FORMATS = ('svg', 'pdf', 'png')
 
 
-def export_path(filename, selected_filter='SVG (*.svg)'):
-    path = Path(filename)
-    suffix = path.suffix.lower().lstrip('.')
-    if not suffix:
-        suffix = next((fmt for fmt in FORMATS if selected_filter.startswith(fmt.upper())), 'svg')
-        path = path.with_suffix('.'+suffix)
-    if suffix not in FORMATS:
-        raise ValueError('Choose an SVG, PDF or PNG filename.')
-    return path, suffix
+class ExportDestinationExists(FileExistsError):
+    """The destination already exists during no-clobber publication."""
 
 
 def save_plot(figure, path, fmt, *, overwrite=False, dpi=300, before_publish=None):
@@ -26,13 +18,16 @@ def save_plot(figure, path, fmt, *, overwrite=False, dpi=300, before_publish=Non
 
     Stage complete output beside the target. A new file is published without
     replacement; an existing file is replaced only with explicit authorization.
+    Return a cleanup warning if the destination was published.
     """
     path = Path(path)
     if fmt not in FORMATS:
         raise ValueError('Unsupported plot format.')
     if path.exists() and not overwrite:
-        raise FileExistsError(str(path))
+        raise ExportDestinationExists(str(path))
     temporary = None
+    primary = None
+    warning = None
     engine = figure.get_layout_engine()
     try:
         with tempfile.NamedTemporaryFile(dir=path.parent, prefix='.monet-plot-', delete=False) as stream:
@@ -48,8 +43,23 @@ def save_plot(figure, path, fmt, *, overwrite=False, dpi=300, before_publish=Non
             before_publish()
         if overwrite:
             os.replace(temporary, path)
+            temporary = None  # The staged file is now the destination.
         else:
-            os.link(temporary, path)  # Atomic no-clobber publication, including races.
+            try:
+                os.link(temporary, path)  # Atomic no-clobber publication, including races.
+            except FileExistsError as error:
+                raise ExportDestinationExists(str(error)) from error
+    except BaseException as error:
+        primary = error
+        raise
     finally:
         if temporary is not None:
-            temporary.unlink(missing_ok=True)
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError as error:
+                message = f'Could not remove temporary export file "{temporary}". {error}'
+                if primary is None:
+                    warning = message
+                else:
+                    primary.add_note(message)
+    return warning

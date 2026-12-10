@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from PyQt6.QtCore import QSignalBlocker, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QSettings, QSignalBlocker, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton,
@@ -22,7 +22,9 @@ from monet_gui.application.topology_resources import TopologyPending
 from monet_gui.application.topology import TopologyError
 from monet_gui.application.topology_resolver import TopologyResolver
 from monet_gui.backend_contract import load_contract, local_contract_path
-from monet_gui.ui.scientific_palette import NEUTRAL_COLOR, metric_color
+from monet_gui.ui.scientific_palette import (
+    DEFAULT_PALETTES, NEUTRAL_COLOR, SEQUENTIAL_PALETTES, ZERO_SPREAD_NOTE, metric_color,
+)
 from monet_gui.ui.floating_inspector import FloatingInspector
 from monet_gui.ui.floating_legend import FloatingLegend
 from monet_gui.ui.network_view import NetworkView
@@ -60,10 +62,13 @@ def _eye_icon(visible: bool) -> QIcon:
 class NetworkPanel(QWidget):
     configuration_changed = pyqtSignal()
 
-    def __init__(self, active_runs: ActiveRuns, parent=None, *, contract=None):
+    def __init__(self, active_runs: ActiveRuns, parent=None, *, contract=None, settings=None):
         super().__init__(parent)
         self.active_runs = active_runs
         self._state = NetworkModeState()
+        self.settings = settings if settings is not None else QSettings("MONet", "MONet GUI")
+        self._palette_selectors = {}
+        self._sequential_values = None
         contract = contract if contract is not None else load_contract(local_contract_path())
         self.topology_resolver = TopologyResolver(contract)
         parameter = next(p for p in contract.parameters
@@ -156,6 +161,7 @@ class NetworkPanel(QWidget):
             self.metric_selector.addItem(metric.title, metric.field)
         single_layout.addWidget(QLabel("Metric", self.single_controls))
         single_layout.addWidget(self.metric_selector)
+        self._add_palette_selector("single", single_layout, self.single_controls)
         toolbar_layout.addWidget(self.single_controls)
 
         self.compare_controls = QWidget(self.toolbar)
@@ -188,6 +194,7 @@ class NetworkPanel(QWidget):
             self.multi_metric_selector.addItem(metric.title, metric.field)
         multi_layout.addWidget(QLabel("Metric", self.multi_controls))
         multi_layout.addWidget(self.multi_metric_selector)
+        self._add_palette_selector("multi", multi_layout, self.multi_controls)
         toolbar_layout.addWidget(self.multi_controls)
         self.visible_count = QLabel(self.toolbar)
         self.visible_count.setWordWrap(True)
@@ -229,7 +236,6 @@ class NetworkPanel(QWidget):
         self.legend_maximum = self.floating_legend.maximum
         self.legend_ramp = self.floating_legend.ramp
         self.legend_note = self.floating_legend.note
-        self.compare_identity_legend = self.floating_legend.identity
         self.compare_legend_labels = self.floating_legend.identity_labels
         self.network_map.viewport_scrolled.connect(self.floating_legend.reposition)
         self.floating_legend.show()
@@ -243,6 +249,9 @@ class NetworkPanel(QWidget):
         self.single_results = NetworkResults(None, contract, topology_resolver=self.topology_resolver)
         self.compare_results = NetworkResults(None, contract, topology_resolver=self.topology_resolver)
         self.multi_results = NetworkResults(None, contract, topology_resolver=self.topology_resolver)
+        for results in (self.scientific_results, self.single_results, self.compare_results, self.multi_results):
+            results.admitted_data = active_runs.scientific_data
+            active_runs.scientific_discarded.connect(results.discard_run)
         self.network_map.selection_changed.connect(self.topology_inspector.show_selection)
         self.network_map.selection_changed.connect(self._selection_changed)
         self.splitter.addWidget(self.topology_inspector)
@@ -308,6 +317,8 @@ class NetworkPanel(QWidget):
             available = self.splitter.width() - self.splitter.handleWidth()
             self._inspector_width = round(available * 0.3)
             self._splitter_initialized = True
+        if not self.active_runs.recheck():
+            self._refresh()
 
     def _set_inspector_visible(self, visible):
         self._set_inspector_state("full" if visible else "collapsed")
@@ -425,6 +436,8 @@ class NetworkPanel(QWidget):
                         lines.extend((f"Minimum: {decimal_text(summary.minimum)} {metric.unit}",
                                       f"Maximum: {decimal_text(summary.maximum)} {metric.unit}",
                                       f"Spread: {decimal_text(summary.spread)} {metric.difference_unit}"))
+                        if summary.spread == 0:
+                            lines.append(ZERO_SPREAD_NOTE)
                         names = ", ".join(self.active_runs.appearance(run).display_name for run, _ in result.runs
                                           if run.directory in summary.maximum_runs)
                         lines.append(("Unique maximum: " if len(summary.maximum_runs) == 1 else
@@ -440,6 +453,40 @@ class NetworkPanel(QWidget):
         selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         selector.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         return selector
+
+    def _add_palette_selector(self, mode, layout, parent):
+        key = f"network/{mode}/palette"
+        default = DEFAULT_PALETTES[mode]
+        saved = self.settings.value(key, default)
+        selector = QComboBox(parent)
+        selector.setAccessibleName("Color Palette")
+        selector.addItems(SEQUENTIAL_PALETTES)
+        index = selector.findText(saved) if isinstance(saved, str) else -1
+        selector.setCurrentIndex(index if index >= 0 else selector.findText(default))
+        selector.currentTextChanged.connect(lambda palette: self._palette_changed(mode, key, palette))
+        label = QLabel("Color Palette", parent)
+        label.setBuddy(selector)
+        layout.addWidget(label)
+        layout.addWidget(selector)
+        self._palette_selectors[mode] = selector
+
+    def _palette_changed(self, mode, key, palette):
+        self.settings.setValue(key, palette)
+        if self.state.mode == mode:
+            self._apply_sequential_colors()
+            self._refresh_legend()
+
+    def _apply_sequential_colors(self):
+        if self._sequential_values is None:
+            return
+        element, values, identities = self._sequential_values
+        mode = self.state.mode
+        palette = self._palette_selectors[mode].currentText()
+        colors = {identifier: QColor(color) for identifier, value in values.items()
+                  if (color := metric_color(mode, value, palette)) is not None}
+        zeros = {identifier for identifier, value in values.items() if value.sign == 0} if mode == "multi" else ()
+        self.network_map.set_metric_colors(element, colors, mark_missing=True, identity_colors=identities,
+                                           zero_spreads=zeros)
 
     def _selectors(self):
         return (("single", self.single_selector), ("baseline", self.baseline_selector),
@@ -611,6 +658,7 @@ class NetworkPanel(QWidget):
         self._refresh()
 
     def _refresh(self, *, sync_topology=True):
+        self.active_runs.recheck()
         targets = self._matching_targets()
         if self.state.target is not None and self.state.target not in {run.directory for run in targets}:
             self._state = replace(self.state, target=None)
@@ -698,6 +746,7 @@ class NetworkPanel(QWidget):
         self.metric_period = None
         self._scale_available = self.state.mode != "topology"
         self._included_count = 0
+        self._sequential_values = None
         self.network_map.set_metric_colors()
         for label in self.compare_legend_labels:
             label.clear()
@@ -748,12 +797,8 @@ class NetworkPanel(QWidget):
         records = data.links if metric.element == "link" else data.nodes
         normalized = {identifier: normalize_metric(metric, row[metric.field], kind="absolute")
                       for (period, identifier), row in records.items() if period == result.period}
-        colors = {}
-        for identifier, value in normalized.items():
-            color = metric_color("single", value)
-            if color is not None:
-                colors[identifier] = QColor(color)
-        self.network_map.set_metric_colors(metric.element, colors, mark_missing=True)
+        self._sequential_values = (metric.element, normalized, None)
+        self._apply_sequential_colors()
         title = f"{metric.title} · {appearance.display_name} · Report period: {result.period}"
         self.legend_title.setText(title)
         self.legend_minimum.setText(f"Reference min: {decimal_text(metric.reference_minimum)} {metric.unit}")
@@ -762,15 +807,11 @@ class NetworkPanel(QWidget):
         count = len(self.network_map.link_items if metric.element == "link" else self.network_map.node_items)
         below = sum(value.status == "below_range" for value in normalized.values())
         above = sum(value.status == "above_range" for value in normalized.values())
-        missing = count - len(colors)
-        note = ("Display reference only; lower → higher, not better/worse.\n"
-                f"Gray dashed links / diamond nodes: missing ({missing}); "
-                f"purple: below ({below}); orange: above ({above}).")
-        if not colors:
-            note = note.replace("Display reference only; lower → higher, not better/worse.",
-                                "No valid numeric values. Reference only, not better/worse.")
-        else:
-            note = note.replace("Display reference only;", "Display reference only; fixed, not observed extrema;")
+        missing = count - sum(value.position is not None for value in normalized.values())
+        description = ("No valid numeric values. Reference only, not better/worse." if missing == count else
+                       "Display reference only: fixed, not observed extrema. Lower → higher, not better/worse.")
+        note = (f"{description}\nGray dashed links / diamond nodes: missing ({missing}). "
+                f"Below reference: {below}. Above reference: {above}.")
         if missing:
             self._set_warning(f"{missing} {metric.element} values are missing or invalid at report period {result.period}.")
         self._legend_message(note)
@@ -865,26 +906,25 @@ class NetworkPanel(QWidget):
         self.network_map.set_metric_colors(metric.element, {}, mark_missing=True,
                                            identity_colors={})
         if result.period is None or len(result.runs) < 2:
-            self._legend_message("Spread = Maximum − Minimum on a fixed Cividis reference scale. "
+            self._legend_message("Spread = Maximum − Minimum on a fixed reference scale. "
                                  "Missing/invalid values do not count as zero.\n" + "\n".join(messages))
             return
         summaries = metric_spreads(result.runs, result.period, metric)
         run_colors = {run.directory: QColor(self.active_runs.appearance(run).color) for run, _ in result.runs}
-        colors, identities = {}, {}
+        values, identities = {}, {}
         for identifier, summary in summaries.items():
             if summary.valid_count < 2 or summary.spread is None:
                 continue
             value = normalize_metric(metric, summary.spread, kind="spread")
-            color = metric_color("multi", value)
-            if color is None:
+            if value.position is None:
                 continue
-            colors[identifier] = QColor(color)
+            values[identifier] = value
             if value.sign == 0:
                 continue
             identities[identifier] = (run_colors[summary.maximum_runs[0]]
                                       if len(summary.maximum_runs) == 1 else QColor(NEUTRAL_COLOR))
-        self.network_map.set_metric_colors(metric.element, colors, mark_missing=True,
-                                           identity_colors=identities)
+        self._sequential_values = (metric.element, values, identities)
+        self._apply_sequential_colors()
         self.legend_title.setText(f"{metric.title} · Spread ({metric.difference_unit}) · "
                                  f"{len(result.runs)} runs · Report period: {result.period}")
         self.legend_minimum.setText(f"Spread ref min: 0 {metric.difference_unit}")
@@ -892,24 +932,37 @@ class NetworkPanel(QWidget):
             f"Spread ref max: {decimal_text(metric.reference_maximum - metric.reference_minimum)} {metric.difference_unit}")
         self._scale_available = True
         count = len(self.network_map.link_items if metric.element == "link" else self.network_map.node_items)
-        missing = count - len(colors)
+        missing = count - len(values)
         if missing:
             messages.append(f"{missing} {metric.element} spreads have fewer than two valid numeric values.")
             self._set_warning("\n".join(messages))
         self._legend_message(
             f"Included compatible visible runs: {len(result.runs)}. Report period: {result.period}.\n"
-            "Spread = Maximum − Minimum. Cividis shows magnitude on a fixed reference scale, "
+            "Spread = Maximum − Minimum. Color shows magnitude on a fixed reference scale, "
             "not observed extrema.\n"
             "The arrow keeps the Spread color. At positive Spread, its inset dot / a node's "
             "small filled dot identifies a unique maximum run; a gray dot means a tied maximum.\n"
-            "Gray elements: zero Spread and equality; dashed/hollow links or diamond nodes: fewer than two valid values "
-            "or missing/invalid. Positive Spread uses Cividis; orange marks above reference. "
+            f"{ZERO_SPREAD_NOTE} Dashed/hollow links or diamond nodes: fewer than "
+            "two valid values or missing/invalid. "
             "Larger Spread is not necessarily better/worse."
         )
 
     def _legend_message(self, text):
-        self.floating_legend.set_note(text)
+        self._legend_explanation = text
+        self._refresh_legend()
+
+    def _refresh_legend(self):
         mode = self.state.mode
+        palette = None
+        note = self._legend_explanation
+        if mode in self._palette_selectors and self._scale_available:
+            palette = self._palette_selectors[mode].currentText()
+            style = SEQUENTIAL_PALETTES[palette]
+            markers = f"{style.above[0].capitalize()} marks above reference."
+            if mode == "single":
+                markers = f"{style.below[0].capitalize()} marks below reference. {markers}"
+            note += f"\n{palette}. {markers}"
+        self.floating_legend.set_note(note)
         if mode == "topology":
             compact_title = (f"Topology · {self.topology_selector.currentText()}"
                              if self.network_map.topology is not None else
@@ -937,4 +990,4 @@ class NetworkPanel(QWidget):
                            f"{metric.difference_unit}")
         self.floating_legend.set_presentation(
             mode=mode, compact_title=compact_title, minimum=minimum, maximum=maximum,
-            has_scale=self._scale_available)
+            has_scale=self._scale_available, palette=palette)

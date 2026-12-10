@@ -157,12 +157,12 @@
           }
         },
         {
-          "name": "Existing Qt platform prerequisites",
-          "run": "sudo apt-get update\nsudo apt-get install --no-install-recommends -y libegl1 libxcb-cursor0 libxkbcommon-x11-0"
+          "name": "Existing Qt platform prerequisites and verified Expat",
+          "run": "sudo apt-get update\nsudo apt-get install --no-install-recommends -y libegl1 libxcb-cursor0 libxkbcommon-x11-0\nexpat_version=2.6.1-2ubuntu0.9\nsudo apt-get install --only-upgrade --no-remove --no-install-recommends -y \"libexpat1:amd64=$expat_version\"\ntest \"$(dpkg-query -W -f='${Status} ${Version}' libexpat1:amd64)\" = \"install ok installed $expat_version\""
         },
         {
           "name": "Build native Linux onedir",
-          "run": "python gui/packaging/build_linux.py --output \"$RUNNER_TEMP/monet-native\""
+          "run": "python gui/packaging/build_linux.py --output \"$RUNNER_TEMP/monet-native\"\ncmp -- /usr/lib/x86_64-linux-gnu/libexpat.so.1 \"$RUNNER_TEMP/monet-native/dist/MONet-GUI-Linux/_internal/libexpat.so.1\""
         },
         {
           "name": "Inspect notices, probe and archive complete onedir",

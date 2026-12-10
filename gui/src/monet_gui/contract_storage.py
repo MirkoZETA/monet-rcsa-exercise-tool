@@ -31,18 +31,17 @@ def active_contract_path():
 def _load_active_contract():
     path=active_contract_path()
     if not path.exists():
-        initial=local_contract_path()
-        load_contract(initial)  # Never initialize from invalid bundle bytes.
+        initial, _ = _snapshot(local_contract_path())  # Publish the exact validated bundle bytes.
         path.parent.mkdir(parents=True,exist_ok=True)
         with _mutation(path.parent):
-            temporary = _stage(initial.read_bytes(), path.parent)
+            temporary = _stage(initial, path.parent)
             try:
                 try: os.link(temporary,path)  # Atomic no-clobber first-install initialization.
                 except FileExistsError: pass
             except OSError as error: raise ContractError(f'Cannot initialize active contract: {error}') from error
             finally:
                 _discard(temporary)
-    return load_contract(path)  # Invalid active files are never replaced by the bundle.
+    return load_contract(path, require_topology=True)  # Invalid active files need explicit recovery.
 
 
 def load_active_contract():
@@ -80,7 +79,7 @@ def previous_contract_info() -> ContractVersion | None:
     try:
         if not path.exists():
             return None
-        return ContractVersion.from_contract(load_contract(path))
+        return ContractVersion.from_contract(load_contract(path, require_topology=True))
     except OSError as error:
         raise ContractError(f'Previous contract storage unavailable: {error}') from error
 
@@ -88,7 +87,7 @@ def previous_contract_info() -> ContractVersion | None:
 def _snapshot(path):
     with path.open('rb') as stream:
         raw = stream.read(1024 * 1024 + 1)
-    return raw, parse_contract(raw, source=str(path))
+    return raw, parse_contract(raw, source=str(path), require_topology=True)
 
 
 def _stage(raw, directory):
@@ -120,6 +119,8 @@ def _acquire_file_lock(descriptor):
     if os.name == 'nt':
         import msvcrt
 
+        # Windows can lock beyond EOF. Writing to initialize byte zero first
+        # would race a process that has already locked that range.
         os.lseek(descriptor, 0, os.SEEK_SET)
         msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 1)
     else:
@@ -142,14 +143,10 @@ def _release_file_lock(descriptor):
 
 
 def _is_lock_contention(error):
-    return (
-        error.errno in {
-            errno.EACCES,
-            errno.EAGAIN,
-            errno.EDEADLK,
-        }
-        or getattr(error, 'winerror', None) in {32, 33, 36}
-    )
+    winerror = getattr(error, 'winerror', None)
+    if winerror is not None:
+        return winerror in {32, 33}  # Sharing or byte-range lock violation.
+    return error.errno in {errno.EACCES, errno.EAGAIN, errno.EDEADLK}
 
 
 @contextmanager
@@ -171,10 +168,6 @@ def _mutation(directory):
             os.O_CREAT | os.O_RDWR,
             0o600,
         )
-
-        # Windows locks a byte range, so ensure byte zero exists.
-        if os.name == 'nt' and os.fstat(descriptor).st_size == 0:
-            os.write(descriptor, b'\0')
 
         try:
             _acquire_file_lock(descriptor)
@@ -228,7 +221,7 @@ def _recovery_snapshot(path):
     except FileNotFoundError:
         return None, False
     try:
-        parse_contract(raw, source=str(path))
+        parse_contract(raw, source=str(path), require_topology=True)
     except ContractError:
         return raw, True
     return raw, False
@@ -262,7 +255,7 @@ def recover_contract(plan: ContractRecovery, *, expected_revision: str) -> tuple
         with _mutation(active.parent) as recovery:
             if inspect_contract_recovery() != plan:
                 raise ContractError('Stored contracts changed; retry startup before recovery.')
-            candidate = load_contract(local_contract_path() if plan.replace_active else active)
+            candidate = load_contract(local_contract_path() if plan.replace_active else active, require_topology=True)
             _expect_revision(candidate, expected_revision, 'Recovery contract')
             raw = json.dumps(candidate.data, ensure_ascii=False, allow_nan=False).encode('utf-8')
             staged, backups = [], []
@@ -295,7 +288,7 @@ def recover_contract(plan: ContractRecovery, *, expected_revision: str) -> tuple
                 for path in staged:
                     _discard(path)
             # Do not announce success without validating the committed active file.
-            _expect_revision(load_contract(active), expected_revision, 'Recovered active contract')
+            _expect_revision(load_contract(active, require_topology=True), expected_revision, 'Recovered active contract')
             if previous_moved:
                 recovery.unlink()  # Durable invalid-file backup remains, outside rollback.
             return tuple(backups)
@@ -315,7 +308,7 @@ def activate_contract(candidate: BackendContract, *, expected_revision: str,
     """
     try:
         raw = json.dumps(candidate.data, ensure_ascii=False, allow_nan=False).encode('utf-8')
-        validated = parse_contract(raw, source='activation candidate')
+        validated = parse_contract(raw, source='activation candidate', require_topology=True)
         _expect_revision(validated, expected_revision, 'Candidate')
         active = active_contract_path()
         previous = previous_contract_path()
@@ -368,7 +361,7 @@ def activate_contract(candidate: BackendContract, *, expected_revision: str,
 def rollback_contract(*, expected_revision: str, expected_active_revision: str) -> ContractChange:
     """Explicit offline restore. Keep previous.json unchanged, preventing implicit toggling.
 
-    Future callers must check the selected previous image before calling this.
+    Startup checks the selected previous image before calling this.
     Missing/invalid previous contracts or preparation/replacement errors leave
     active.json unchanged. No image or result is touched.
     """

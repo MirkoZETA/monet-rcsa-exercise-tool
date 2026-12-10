@@ -1,40 +1,29 @@
 """Four report-backed demand capacity plots sharing one small Qt panel."""
 
-import math
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from monet_gui.ui.scientific_rendering import capacity_segments, capacity_axes, link_boxes, style_link_box
+from monet_gui.ui.scientific_rendering import axis_float, capacity_segments, capacity_axes, link_boxes, style_link_box
 from monet_gui.plot_presentation_config import resolve_presentation
-from monet_gui.ui.scientific_rendering import apply_presentation
+from monet_gui.ui.scientific_rendering import apply_presentation, demand_difference_background
 from matplotlib.figure import Figure
-from matplotlib.patches import Rectangle, Patch
+from matplotlib.patches import Rectangle
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from monet_gui.application.active_runs import ActiveRuns
 from monet_gui.application.demand_data import DemandResults, DemandRunSummary
+from monet_gui.application.result_reader import ResultReadError
 from monet_gui.ui.plot_refresh import excluded_details, labelled_notes
 from monet_gui.ui.plot_common import PlotNavigationToolbar, PlotStatus, run_legend_labels, run_display_labels, inspection_identity
 from monet_gui.ui.plot_presentation import ResponsivePlotCanvas
 from monet_gui.ui.box_inspection import box_summary_hit, rendered_box_summary, statistical_details
 
 
-SATISFIED_COLOR = "#b6c5cf"
-UNDERPROVISIONED_COLOR = "#697b89"
 PLOT_KINDS = (
     "demand_capacity_tbps", "demand_capacity_percent",
     "demand_difference_gbps", "demand_difference_percent",
 )
-
-
-def _axis_float(value: Decimal) -> float | None:
-    """Do not draw an overflowed or underflowed nonzero value as a valid point."""
-    try:
-        converted = float(value)
-    except (OverflowError, ValueError):
-        return None
-    return converted if math.isfinite(converted) and (value == 0 or converted != 0) else None
 
 
 @dataclass(frozen=True)
@@ -186,24 +175,28 @@ class DemandPlotPanel(QWidget):
             if not summary.observations:
                 omit(summary, label, "no valid directional demands")
                 continue
-            if self.kind == "demand_capacity_tbps":
-                values = (summary.total_satisfied_tbps, summary.total_underprovisioned_tbps)
-                invalid_count = 0
-            elif self.kind == "demand_capacity_percent":
-                values = summary.capacity_percentages
-                if values is None:
-                    omit(summary, label, "total required capacity is zero; percentage undefined")
-                    continue
-                invalid_count = 0
-            else:
-                source = (summary.differences_gbps if self.kind == "demand_difference_gbps"
-                          else summary.differences_percent)
-                values = tuple(value for value in source if _axis_float(value) is not None)
-                invalid_count = len(source) - len(values)
-                if len(values) < 2:
-                    omit(summary, label, f"{len(values)} plottable demand(s); at least 2 needed")
-                    continue
-            if any(_axis_float(value) is None for value in values):
+            try:
+                if self.kind == "demand_capacity_tbps":
+                    values = (summary.total_satisfied_tbps, summary.total_underprovisioned_tbps)
+                    invalid_count = 0
+                elif self.kind == "demand_capacity_percent":
+                    values = summary.capacity_percentages
+                    if values is None:
+                        omit(summary, label, "total required capacity is zero; percentage undefined")
+                        continue
+                    invalid_count = 0
+                else:
+                    source = (summary.differences_gbps if self.kind == "demand_difference_gbps"
+                              else summary.differences_percent)
+                    values = tuple(value for value in source if axis_float(value) is not None)
+                    invalid_count = len(source) - len(values)
+                    if len(values) < 2:
+                        omit(summary, label, f"{len(values)} plottable demand(s); at least 2 needed")
+                        continue
+            except ResultReadError as error:
+                omit(summary, label, str(error))
+                continue
+            if any(axis_float(value) is None for value in values):
                 omit(summary, label, "capacity cannot be represented on the plotting axis")
                 continue
             prepared.append(_PreparedRun(summary, label, values, invalid_count))
@@ -213,7 +206,7 @@ class DemandPlotPanel(QWidget):
         unit = "Tbps" if self.kind == "demand_capacity_tbps" else "%"
         for index, item in enumerate(prepared, start=1):
             satisfied, underprovisioned = item.values
-            color = self.active_runs.appearance(item.summary.run).color
+            color = self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color)
             first, second = capacity_segments(axes, index, satisfied, underprovisioned,
                                                color, first_run=index == 1)
             directory = item.summary.run.directory
@@ -232,11 +225,10 @@ class DemandPlotPanel(QWidget):
     def _draw_box(self, axes, prepared, period):
         data = [[float(value) for value in item.values] for item in prepared]
         self._box_artists = link_boxes(axes, data)
-        unit = self.presentation.unit
         self.canvas.presentation.set_box_legend(axes,self.presentation.legend_labels)
         if self.kind == "demand_difference_percent":
             self.canvas.presentation.set_percent_caption(axes,self.presentation.percentage_text)
-        axes.axhline(0, color="#8798a6", linewidth=0.85, zorder=0)
+        demand_difference_background(axes)
         axes.grid(axis="y", color="#dce4eb", linewidth=0.7)
         axes.set_axisbelow(True)
 
@@ -253,7 +245,7 @@ class DemandPlotPanel(QWidget):
         labels = run_display_labels([item.summary for item in prepared], self.active_runs)
         for index, item in enumerate(prepared):
             directory = item.summary.run.directory
-            color = self.active_runs.appearance(item.summary.run).color
+            color = self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color)
             if self._is_stacked:
                 first, second = self._bar_artists[directory]
                 first.set_facecolor(color)
@@ -268,7 +260,7 @@ class DemandPlotPanel(QWidget):
             axes.set_xticks(range(1, len(prepared) + 1), labels)
         self.canvas.presentation.set_ticks(axes, labels)
         for tick, item in zip(axes.get_xticklabels(), prepared, strict=True):
-            tick.set_color(self.active_runs.appearance(item.summary.run).color)
+            tick.set_color(self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color))
 
     def _update_status(self, selection, prepared, omitted, excluded):
         note = f"Period {selection.period} · all reported directional demands; directions are not merged. "
@@ -276,7 +268,8 @@ class DemandPlotPanel(QWidget):
             note += ("Solid simulation color = satisfied requested; transparent same-color hatching = underprovisioned. "
                      "Thin outlines bound underprovisioned segments; run colors label simulations. ")
         else:
-            note += ("Difference = allocated − required; zero line shows equality. "
+            note += ("Difference = allocated − required; the dashed zero line marks exact provisioning. "
+                     "Shading identifies provisioning states. Overprovisioning is not necessarily better. "
                      "Whiskers extend to the most extreme values within 1.5 × IQR; points beyond are outliers. ")
         if self.kind == "demand_difference_percent":
             note += "Percentage difference = 100 × (allocated − required) / required, per directional demand. "
@@ -364,7 +357,7 @@ class DemandPlotPanel(QWidget):
             item.summary.run.directory: (item.summary.run,
                 inspection_identity(tick, label) if label == item.label else label)
             for (item, tick), label in zip(eligible, labels, strict=True)}
-        for patch, directory, category, value, unit in self._hover_bars:
+        for patch, directory, category, value, _ in self._hover_bars:
             binding = identities.get(directory)
             if binding is not None and patch.get_visible() and patch.contains(event)[0]:
                 run, identity = binding

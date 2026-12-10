@@ -39,6 +39,16 @@ class BackendContract:
     def parameters(self) -> list[dict]:
         return self.data["parameters"]
 
+    def topology_parameter(self) -> dict:
+        """Return the validated choice binding needed to initialize Network."""
+        bindings = [p for p in self.parameters if p.get("resource_ref") == "topologies"]
+        if len(bindings) != 1:
+            raise ContractError("The GUI requires exactly one topology choice parameter.")
+        parameter = bindings[0]
+        if not any(choice["id"] == parameter.get("default") for choice in parameter["choices"]):
+            raise ContractError(f"Topology choice parameter {parameter['id']!r} requires a valid default.")
+        return parameter
+
     @property
     def defaults(self) -> dict:
         """GUI-facing defaults; application-managed runtime paths are excluded."""
@@ -99,7 +109,7 @@ def validate_docker_image(image: object) -> str:
     return image
 
 
-def load_contract(path: str | Path) -> BackendContract:
+def load_contract(path: str | Path, *, require_topology: bool = False) -> BackendContract:
     """Read UTF-8 JSON from an explicit absolute path and validate it.
 
     No default location or current-working-directory lookup is used. Reading,
@@ -113,11 +123,11 @@ def load_contract(path: str | Path) -> BackendContract:
             raw = stream.read(1024 * 1024 + 1)
     except OSError as error:
         raise ContractError(f"Cannot load contract {path}: {error}") from error
-    return parse_contract(raw, source=str(path))
+    return parse_contract(raw, source=str(path), require_topology=require_topology)
 
 
-def parse_contract(raw: bytes, *, source='contract bytes') -> BackendContract:
-    """The same bounded strict parser/validator for local and remote bytes."""
+def parse_contract(raw: bytes, *, source='contract bytes', require_topology: bool = False) -> BackendContract:
+    """Parse local or remote bytes. Installed GUI contracts require a topology binding."""
     try:
         if len(raw) > 1024 * 1024:
             raise ContractError("Contract exceeds 1 MiB.")
@@ -129,16 +139,21 @@ def parse_contract(raw: bytes, *, source='contract bytes') -> BackendContract:
             return result
         data = json.loads(raw.decode("utf-8"), object_pairs_hook=unique,
                           parse_constant=lambda value: (_ for _ in ()).throw(ContractError("Nonfinite JSON value")))
-    except (UnicodeError, json.JSONDecodeError, RecursionError) as error:
+    except ContractError:
+        raise
+    except (ValueError, RecursionError) as error:
         raise ContractError(f"Cannot load contract {source}: {error}") from error
 
     try:
         _validate(data)
+        contract = BackendContract(deepcopy(data))
+        if require_topology:
+            contract.topology_parameter()
     except UnsupportedSchemaError:
         raise
     except (ContractError, ValueError, TypeError) as error:
         raise ContractError(f"Invalid contract {source}: {error}") from error
-    return BackendContract(deepcopy(data))
+    return contract
 
 
 def _text(definition: dict, field: str, location: str) -> str:

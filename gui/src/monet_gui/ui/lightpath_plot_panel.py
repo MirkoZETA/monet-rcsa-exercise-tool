@@ -1,12 +1,11 @@
 """Four report-backed lightpath distributions sharing one Qt panel."""
 
-import math
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from monet_gui.ui.scientific_rendering import gsnr_violin, style_violin, violin_fallback, PLOT_DEFINITIONS, style_lightpath_box, link_boxes
 from monet_gui.plot_presentation_config import resolve_presentation
-from monet_gui.ui.scientific_rendering import apply_presentation
+from monet_gui.ui.scientific_rendering import apply_presentation, axis_float
 from matplotlib.figure import Figure
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
@@ -23,14 +22,6 @@ _BOX_INSPECTION = {
     "lightpath_length": ("Path length", "km"),
     "lightpath_efficiency": ("Allocated spectrum efficiency", "bit/s/Hz"),
 }
-
-
-def _axis_float(value: Decimal) -> float | None:
-    try:
-        number = float(value)
-    except (OverflowError, ValueError):
-        return None
-    return number if math.isfinite(number) and (value == 0 or number != 0) else None
 
 
 @dataclass(frozen=True)
@@ -92,7 +83,7 @@ class LightpathPlotPanel(QWidget):
             return
         selection = self.data.select(self.active_runs.visible_runs)
         self._selection = selection
-        title, ylabel, metric, plot_type = PLOT_DEFINITIONS[self.kind]
+        _, ylabel, metric, plot_type = PLOT_DEFINITIONS[self.kind]
         self._detail_stats = {
             summary.run.directory: (len(summary.observations), summary.backup_count, summary.inactive_count,
                                     ", ".join(f"{count} {reason}" for reason, count in
@@ -109,7 +100,7 @@ class LightpathPlotPanel(QWidget):
         for summary, label in zip(selection.runs, labels, strict=True):
             source = summary.values(metric)
             pair = [(value, number) for value in source
-                    if (number := _axis_float(value)) is not None]
+                    if (number := axis_float(value)) is not None]
             values = tuple(value for value, _ in pair)
             numbers = tuple(number for _, number in pair)
             if not numbers:
@@ -205,7 +196,7 @@ class LightpathPlotPanel(QWidget):
         apply_presentation(axes,self.presentation)
         labels = run_display_labels([item.summary for item in prepared], self.active_runs)
         for item in prepared:
-            color = self.active_runs.appearance(item.summary.run).color
+            color = self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color)
             artist = self._artists[item.summary.run.directory]
             if isinstance(artist, dict) and "boxes" in artist:
                 style_lightpath_box(artist, color)
@@ -213,7 +204,7 @@ class LightpathPlotPanel(QWidget):
                 style_violin(artist, color)
         self.canvas.presentation.set_ticks(axes, labels)
         for tick, item in zip(axes.get_xticklabels(), prepared, strict=True):
-            tick.set_color(self.active_runs.appearance(item.summary.run).color)
+            tick.set_color(self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color))
 
     def _details(self, runs, metric):
         details = []

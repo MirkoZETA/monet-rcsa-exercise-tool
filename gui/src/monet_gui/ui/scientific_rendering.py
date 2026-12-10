@@ -1,10 +1,33 @@
 """Scientific drawing primitives shared by live panels and detached figures; no Qt."""
+import math
 from statistics import median
 from numpy.linalg import LinAlgError
-from matplotlib.patches import Patch
+from matplotlib.artist import Artist
+from matplotlib.lines import Line2D
+from matplotlib.patches import Patch, Rectangle
 from monet_gui.ui.scientific_explanations import BITRATE_INTERVAL_LABELS
 
 SATISFIED_COLOR = "#b6c5cf"
+STATIC_LEGEND_PADDING = {
+    "demand_capacity_tbps": 38, "demand_capacity_percent": 38, "lightpath_bitrate_groups": 50,
+}
+
+
+def apply_legend_visibility(axes, visible, plot_id):
+    legend = axes.get_legend()
+    if legend is not None:
+        legend.set_visible(visible)
+    if plot_id in STATIC_LEGEND_PADDING:
+        axes.set_title(axes.get_title(), pad=STATIC_LEGEND_PADDING[plot_id] if visible else 6)
+
+
+def axis_float(value) -> float | None:
+    """Convert a number for plotting, omitting nonfinite values and underflow to zero."""
+    try:
+        number = float(value)
+    except (OverflowError, ValueError):
+        return None
+    return number if math.isfinite(number) and (value == 0 or number != 0) else None
 
 
 def capacity_segments(axes, index, satisfied, underprovisioned, color, *, first_run=False):
@@ -87,7 +110,82 @@ from matplotlib.text import Text
 from matplotlib.transforms import Bbox
 from matplotlib.ticker import MaxNLocator, StrMethodFormatter
 
-CATEGORY_COLORS = ("#307aa3", "#25638d", "#194b70", "#0b2f4b")
+CATEGORY_COLORS = ("#4477aa", "#228877", "#cc7722", "#8866aa")
+CATEGORY_COUNT_COLORS = ("#ffffff", "#000000", "#000000", "#ffffff")
+
+
+def demand_difference_background(axes):
+    """Decorate the current view without adding data limits or draw callbacks."""
+    axes.add_artist(_DemandDifferenceBackground(axes))
+
+
+class _DemandDifferenceBackground(Artist):
+    zorder = 0.25
+
+    def __init__(self, axes):
+        super().__init__()
+        self.bands = {sign: Rectangle((0, 0), 1, 0, facecolor=color, edgecolor="none",
+                                     transform=axes.transAxes)
+                      for sign, color in ((1, "#eaf7ea"), (-1, "#fcecec"))}
+        self.zero = Line2D([0, 1], [0, 0], color="#546672", linestyle="--",
+                           linewidth=1.1, transform=axes.transAxes)
+        self.labels = {sign: Text(text=label, color=color, fontsize=8, ha="right", va="center",
+                                  transform=axes.transAxes)
+                       for sign, label, color in ((1, "Overprovisioned", "#345a43"),
+                                                  (-1, "Underprovisioned", "#75494e"),
+                                                  (0, "Exact provisioning", "#394c59"))}
+        for artist in (*self.bands.values(), self.zero, *self.labels.values()):
+            artist.set_figure(axes.figure)
+
+    def draw(self, renderer):
+        axes = self.axes
+        low, high = sorted(axes.get_ylim())
+        # Map only in-range coordinates so a zero outside the view need not be transformed.
+        origin = min(high, max(low, 0))
+        bounds = axes.bbox
+        if bounds.width <= 0 or bounds.height <= 0:
+            return
+        zero_y = (axes.get_yaxis_transform().transform((0, origin))[1] - bounds.y0) / bounds.height
+        zero_y = min(1, max(0, zero_y))
+        regions = {1: (zero_y, 1), -1: (0, zero_y)}
+        if axes.yaxis_inverted():
+            regions = {1: (0, zero_y), -1: (zero_y, 1)}
+        for sign, (bottom, top) in regions.items():
+            band = self.bands[sign]
+            band.set_bounds(0, bottom, 1, top - bottom)
+            band.set_visible(top > bottom)
+            band.draw(renderer)
+        self.zero.set_visible(low <= 0 <= high)
+        self.zero.set_ydata([zero_y, zero_y])
+        self.zero.draw(renderer)
+
+        inset = renderer.points_to_pixels(5)
+        dy = inset / bounds.height
+        boxes = [patch.get_window_extent(renderer) for patch in axes.patches if patch.get_visible()]
+        marks = [line.get_window_extent(renderer) for line in axes.lines if line.get_visible()]
+        obstacles = [*boxes, *(box for box in marks if all(math.isfinite(value) for value in box.extents))]
+        right_edges = [bounds.x1 - inset, *sorted({box.x0 - inset for box in boxes
+                                                  if bounds.x0 < box.x0 < bounds.x1}, reverse=True)]
+        occupied = []
+        targets = {sign: ((bottom + top) / 2,) if top - bottom < 6 * dy else
+                   ((top - 2 * dy,) if (sign > 0) != axes.yaxis_inverted() else (bottom + 2 * dy,))
+                   for sign, (bottom, top) in regions.items()}
+        targets[0] = (zero_y + 2 * dy, zero_y - 2 * dy) if self.zero.get_visible() else ()
+        for sign, label in self.labels.items():
+            label.set_visible(False)
+            bottom, top = regions.get(sign, (0, 1))
+            for y, right in ((y, right) for y in targets[sign] for right in right_edges):
+                x = (right - bounds.x0) / bounds.width
+                label.set_position((x, y))
+                label.set_visible(True)
+                box = label.get_window_extent(renderer)
+                if (bounds.x0 + inset <= box.x0 and bounds.y0 + bottom * bounds.height <= box.y0
+                        and box.y1 <= bounds.y0 + top * bounds.height
+                        and not any(box.padded(inset / 2).overlaps(other) for other in (*occupied, *obstacles))):
+                    label.draw(renderer)
+                    occupied.append(box)
+                    break
+                label.set_visible(False)
 
 
 class _SegmentGap(AbstractPathEffect):
@@ -114,10 +212,10 @@ class _SegmentGap(AbstractPathEffect):
 class _SegmentCount(Text):
     """Fit cached count text before painting, on every resize or navigation draw."""
 
-    def __init__(self, bar, count):
+    def __init__(self, bar, count, color):
         super().__init__(bar.get_x() + bar.get_width()/2,
                          bar.get_y() + bar.get_height()/2, str(count),
-                         color="white", ha="center", va="center", fontsize="small",
+                         color=color, ha="center", va="center", fontsize="small",
                          clip_on=True, zorder=4)
         self.bar = bar
 
@@ -163,7 +261,7 @@ def bitrate_segments(axes, index, categories):
         if count > 0:
             bar.set_path_effects([_SegmentGap(axes, category != positive[0],
                        category != positive[-1])])
-            text = _SegmentCount(bar, count)
+            text = _SegmentCount(bar, count, CATEGORY_COUNT_COLORS[category])
             axes.add_artist(text)
             labels.append(text)
         bars.append(bar)
