@@ -18,7 +18,7 @@ $ExitStatus = 0
 $TranscriptStarted = $false
 $OldConsoleSetting = $env:MONET_BUILD_CONSOLE
 try {
-    if ($env:OS -ne 'Windows_NT') { throw 'This build requires Windows 11 x64.' }
+    if ($env:OS -ne 'Windows_NT') { throw 'Build on a Windows host with Python 3.12 x64.' }
     $Repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
     $Venv = Join-Path $Repo '.venv-windows-build'
     $BuildRoot = Join-Path $Repo 'build\windows-internal'
@@ -76,8 +76,10 @@ try {
     Invoke-Checked -Program $BuildPython -ArgumentList @('-I', '-m', 'PyInstaller', '--noconfirm', '--clean', '--distpath', $Dist, '--workpath', $Work, $Spec)
     # The schema is inert metadata; copy it beside the seed after onedir collection.
     Copy-Item -LiteralPath (Join-Path $Repo 'backend_contract.schema.json') -Destination (Join-Path $Output '_internal\backend_contract.schema.json') -Force
+    $Runtime = Get-Content -LiteralPath (Join-Path $Output '_internal\windows-runtime.json') -Raw | ConvertFrom-Json
     foreach ($Required in @(
-        ($Name + '.exe'), '_internal\backend_contract.json', '_internal\backend_contract.schema.json',
+        ($Name + '.exe'),
+        '_internal\backend_contract.json', '_internal\backend_contract.schema.json',
         '_internal\PyQt6\Qt6\plugins\platforms\qwindows.dll',
         '_internal\matplotlib\mpl-data\matplotlibrc'
     )) {
@@ -86,14 +88,17 @@ try {
         }
     }
     $Info = [ordered]@{
-        kind = 'Internal Windows prototype; unsigned; onedir'
+        kind = 'Windows x86_64; unsigned; onedir'
         commit = "$Commit"; branch = "$Branch"; local_changes = $Changes
         python = "$PythonVersion"; pyinstaller = "$InstallerVersion"; dependencies = $Freeze
         requirements_sha256 = (Get-FileHash -LiteralPath $Lock -Algorithm SHA256).Hash
         contract_sha256 = (Get-FileHash -LiteralPath (Join-Path $Repo 'backend_contract.json') -Algorithm SHA256).Hash
         built_at = (Get-Date).ToString('o'); console = [bool]$Console
+        windows_runtime = $Runtime.windows_runtime
+        numpy_runtime_transformation = $Runtime.numpy_runtime_transformation
+        removed_runtime_files = $Runtime.removed_runtime_files
     }
-    $Info | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $Output 'build-info.json') -Encoding UTF8
+    $Info | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $Output 'build-info.json') -Encoding UTF8
     Write-Host "Internal application: $Output"
     Write-Host "Keep the entire folder together. Build transcript: $Log"
 } catch {

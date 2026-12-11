@@ -3,6 +3,13 @@
   "on": {
     "workflow_dispatch": {
       "inputs": {
+        "platform": {
+          "description": "Platform to build and smoke-test",
+          "required": true,
+          "type": "choice",
+          "default": "all",
+          "options": ["all", "windows", "linux", "macos"]
+        },
         "upload_artifacts": {
           "description": "Upload application packages (leave disabled until source/notices/replacement review is complete)",
           "required": false,
@@ -17,6 +24,7 @@
   },
   "jobs": {
     "windows": {
+      "if": "${{ inputs.platform == 'all' || inputs.platform == 'windows' }}",
       "runs-on": "windows-2025",
       "timeout-minutes": 30,
       "steps": [
@@ -34,14 +42,22 @@
           }
         },
         {
+          "name": "Verify Windows x64 Visual C++ runtime",
+          "shell": "pwsh",
+          "run": "$ErrorActionPreference = 'Stop'\n$minimum = [version]'14.52.37025.0'\n$runtimeKey = 'SOFTWARE\\Microsoft\\VisualStudio\\14.0\\VC\\Runtimes\\x64'\n$runtimeFiles = @('msvcp140.dll', 'msvcp140_1.dll', 'msvcp140_2.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')\n\nfunction Get-FileVersion($path) {\n    $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($path)\n    return [version]::new($info.FileMajorPart, $info.FileMinorPart, $info.FileBuildPart, $info.FilePrivatePart)\n}\n\nfunction Test-X64Runtime {\n    $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey(\n        [Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)\n    $registryReady = $false\n    try {\n        $key = $base.OpenSubKey($runtimeKey)\n        if ($null -eq $key) {\n            Write-Host \"x64 Redistributable registry key missing ($runtimeKey).\"\n        } else {\n            try {\n                $installed = $key.GetValue('Installed')\n                $parts = @('Major', 'Minor', 'Bld', 'Rbld') | ForEach-Object { $key.GetValue($_, -1) }\n                if (@($parts | Where-Object { $_ -isnot [int] -or $_ -lt 0 }).Count -eq 0) {\n                    $registered = [version]::new($parts[0], $parts[1], $parts[2], $parts[3])\n                    Write-Host \"x64 Redistributable registry version: $registered (Installed=$installed).\"\n                    $registryReady = ($installed -eq 1 -and $registered -ge $minimum)\n                } else {\n                    Write-Host \"x64 Redistributable version fields missing or invalid (Installed=$installed).\"\n                }\n            } finally { $key.Dispose() }\n        }\n    } finally { $base.Dispose() }\n\n    $filesReady = $true\n    foreach ($name in ($runtimeFiles + 'ucrtbase.dll')) {\n        $path = Join-Path \"$env:SystemRoot\\System32\" $name\n        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {\n            Write-Host \"System runtime missing: $path\"\n            $filesReady = $false\n            continue\n        }\n        $fileVersion = Get-FileVersion $path\n        Write-Host \"System runtime: $path ($fileVersion)\"\n        if ($name -ne 'ucrtbase.dll' -and $fileVersion -lt $minimum) { $filesReady = $false }\n    }\n    return ($registryReady -and $filesReady)\n}\n\nif (-not [Environment]::Is64BitProcess -or\n    [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne [Runtime.InteropServices.Architecture]::X64) {\n    throw 'Runtime preflight requires an x64 Windows host and a 64-bit PowerShell process.'\n}\nWrite-Host \"Runner image: $env:ImageOS $env:ImageVersion. Required x64 Redistributable: $minimum or later.\"\nif (-not (Test-X64Runtime)) {\n    throw \"Installer CI requires the runner to have Microsoft Visual C++ Redistributable x64 $minimum or later. See the system file and registry versions above.\"\n}\nWrite-Host \"Windows x64 Redistributable prerequisite satisfied ($minimum or later).\""
+        },
+        {
           "name": "Build existing Windows recipe",
           "shell": "pwsh",
           "run": "./gui/packaging/build_windows.ps1 -PythonExe (Get-Command python).Source\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }"
         },
         {
-          "name": "Inspect, probe and archive complete onedir",
+          "name": "Compile and qualify Windows installer",
           "shell": "pwsh",
-          "run": ".\\.venv-windows-build\\Scripts\\python.exe gui/packaging/collect_native_artifact.py --bundle dist/MONet-GUI --output \"$env:RUNNER_TEMP/monet-artifact\" --arch x86_64 --probe ${{ !inputs.upload_artifacts && '--reports-only' || '' }}\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\ngit diff --exit-code"
+          "run": "./gui/packaging/build_windows_installer.ps1 -Output \"$env:RUNNER_TEMP/monet-artifact\" -Probe -IncludePackage:($env:MONET_UPLOAD_WINDOWS_PACKAGE -eq 'true')\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\ngit diff --exit-code",
+          "env": {
+            "MONET_UPLOAD_WINDOWS_PACKAGE": "${{ inputs.upload_artifacts }}"
+          }
         },
         {
           "name": "Upload application package only when explicitly enabled",
@@ -49,8 +65,20 @@
           "uses": "actions/upload-artifact@v4",
           "with": {
             "name": "monet-windows-x86_64",
-            "path": "${{ runner.temp }}/monet-artifact/*.zip\n${{ runner.temp }}/monet-artifact/*.tar.gz\n${{ runner.temp }}/monet-artifact/*.manifest.json\n${{ runner.temp }}/monet-artifact/*.sha256",
+            "path": "${{ runner.temp }}/monet-artifact/*-Setup.exe\n${{ runner.temp }}/monet-artifact/*-Setup.exe.manifest.json\n${{ runner.temp }}/monet-artifact/*-Setup.exe.sha256",
             "if-no-files-found": "error",
+            "retention-days": 7
+          }
+        },
+        {
+          "name": "Retain onedir for private inspection",
+          "if": "${{ inputs.upload_artifacts }}",
+          "uses": "actions/upload-artifact@v4",
+          "with": {
+            "name": "monet-windows-x86_64-internal-onedir",
+            "path": "dist/MONet-GUI/",
+            "if-no-files-found": "error",
+            "include-hidden-files": true,
             "retention-days": 7
           }
         },
@@ -68,6 +96,7 @@
       ]
     },
     "macos": {
+      "if": "${{ inputs.platform == 'all' || inputs.platform == 'macos' }}",
       "strategy": {
         "fail-fast": false,
         "matrix": {
@@ -140,6 +169,7 @@
       ]
     },
     "linux": {
+      "if": "${{ inputs.platform == 'all' || inputs.platform == 'linux' }}",
       "runs-on": "ubuntu-24.04",
       "timeout-minutes": 30,
       "steps": [
