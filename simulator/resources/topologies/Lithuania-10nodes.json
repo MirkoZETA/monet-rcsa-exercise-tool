@@ -1,0 +1,436 @@
+{
+    "name": "Radionet",
+    "nodes": [
+        {
+            "id": 0,
+            "weight": 0,
+            "latitude": 54.6871555,
+            "longitude": 25.2796514,
+            "pop": 542366,
+            "DC": 16,
+            "IXP": 3,
+            "label": "Vilnius"
+        },
+        {
+            "id": 1,
+            "weight": 0,
+            "latitude": 54.8985207,
+            "longitude": 23.9035965,
+            "pop": 289380,
+            "DC": 1,
+            "IXP": 0,
+            "label": "Kaunas"
+        },
+        {
+            "id": 2,
+            "weight": 0,
+            "latitude": 54.3960558,
+            "longitude": 24.0460597,
+            "pop": 49195,
+            "DC": 0,
+            "IXP": 0,
+            "label": "Alytus"
+        },
+        {
+            "id": 3,
+            "weight": 0,
+            "latitude": 55.7032948,
+            "longitude": 21.1442794,
+            "pop": 172292,
+            "DC": 0,
+            "IXP": 0,
+            "label": "Klaipeda"
+        },
+        {
+            "id": 4,
+            "weight": 0,
+            "latitude": 55.250366,
+            "longitude": 22.29095,
+            "pop": 21203,
+            "DC": 0,
+            "IXP": 0,
+            "label": "Taurag3"
+        },
+        {
+            "id": 5,
+            "weight": 0,
+            "latitude": 55.983436,
+            "longitude": 22.2503111,
+            "pop": 21294,
+            "DC": 0,
+            "IXP": 0,
+            "label": "Telsiai"
+        },
+        {
+            "id": 6,
+            "weight": 0,
+            "latitude": 55.9349085,
+            "longitude": 23.3136823,
+            "pop": 99462,
+            "DC": 2,
+            "IXP": 0,
+            "label": "Siauliai"
+        },
+        {
+            "id": 7,
+            "weight": 0,
+            "latitude": 55.7347915,
+            "longitude": 24.3574773,
+            "pop": 85885,
+            "DC": 0,
+            "IXP": 0,
+            "label": "Panevezys"
+        },
+        {
+            "id": 8,
+            "weight": 0,
+            "latitude": 55.597276,
+            "longitude": 26.4313169,
+            "pop": 18024,
+            "DC": 0,
+            "IXP": 0,
+            "label": "Visaginas"
+        },
+        {
+            "id": 9,
+            "weight": 0,
+            "latitude": 55.5000404,
+            "longitude": 25.609385,
+            "pop": 25397,
+            "DC": 0,
+            "IXP": 0,
+            "label": "Utena"
+        }
+    ],
+    "links": [
+        {
+            "id": 0,
+            "src": 0,
+            "dst": 2,
+            "length": 111.34,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 1,
+            "src": 2,
+            "dst": 0,
+            "length": 111.34,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 2,
+            "src": 1,
+            "dst": 2,
+            "length": 72.55,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 3,
+            "src": 2,
+            "dst": 1,
+            "length": 72.55,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 4,
+            "src": 4,
+            "dst": 2,
+            "length": 190.49,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 5,
+            "src": 2,
+            "dst": 4,
+            "length": 190.49,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 6,
+            "src": 3,
+            "dst": 4,
+            "length": 114.96,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 7,
+            "src": 4,
+            "dst": 3,
+            "length": 114.96,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 8,
+            "src": 3,
+            "dst": 1,
+            "length": 255.37,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 9,
+            "src": 1,
+            "dst": 3,
+            "length": 255.37,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 10,
+            "src": 4,
+            "dst": 1,
+            "length": 143.33,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 11,
+            "src": 1,
+            "dst": 4,
+            "length": 143.33,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 12,
+            "src": 0,
+            "dst": 1,
+            "length": 117.44,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 13,
+            "src": 1,
+            "dst": 0,
+            "length": 117.44,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 14,
+            "src": 0,
+            "dst": 8,
+            "length": 162.52,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 15,
+            "src": 8,
+            "dst": 0,
+            "length": 162.52,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 16,
+            "src": 9,
+            "dst": 8,
+            "length": 69.31,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 17,
+            "src": 8,
+            "dst": 9,
+            "length": 69.31,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 18,
+            "src": 1,
+            "dst": 8,
+            "length": 231.48,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 19,
+            "src": 8,
+            "dst": 1,
+            "length": 231.48,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 20,
+            "src": 1,
+            "dst": 9,
+            "length": 164.67,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 21,
+            "src": 9,
+            "dst": 1,
+            "length": 164.67,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 22,
+            "src": 3,
+            "dst": 5,
+            "length": 99.18,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 23,
+            "src": 5,
+            "dst": 3,
+            "length": 99.18,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 24,
+            "src": 5,
+            "dst": 6,
+            "length": 87.01,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 25,
+            "src": 6,
+            "dst": 5,
+            "length": 87.01,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 26,
+            "src": 9,
+            "dst": 7,
+            "length": 106.46,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 27,
+            "src": 7,
+            "dst": 9,
+            "length": 106.46,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 28,
+            "src": 7,
+            "dst": 6,
+            "length": 88.81,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 29,
+            "src": 6,
+            "dst": 7,
+            "length": 88.81,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 30,
+            "src": 1,
+            "dst": 5,
+            "length": 207.07,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 31,
+            "src": 5,
+            "dst": 1,
+            "length": 207.07,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 32,
+            "src": 1,
+            "dst": 6,
+            "length": 156.69,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 33,
+            "src": 6,
+            "dst": 1,
+            "length": 156.69,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 34,
+            "src": 7,
+            "dst": 1,
+            "length": 125.1,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 35,
+            "src": 1,
+            "dst": 7,
+            "length": 125.1,
+            "fibers": {
+                "SSMF": 1
+            }
+        }
+    ],
+    "reference": {
+        "url": "https://kenwoodcommunications.co.uk/comm/case-studies/digital/dekberas_radionet/",
+        "paper": "",
+        "doi": ""
+    }
+}

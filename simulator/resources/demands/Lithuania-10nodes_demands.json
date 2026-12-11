@@ -1,0 +1,452 @@
+[
+    {
+        "src": "Vilnius",
+        "dst": "Kaunas",
+        "required": 3039.56
+    },
+    {
+        "src": "Vilnius",
+        "dst": "Alytus",
+        "required": 473.13
+    },
+    {
+        "src": "Vilnius",
+        "dst": "Klaipeda",
+        "required": 1657.01
+    },
+    {
+        "src": "Vilnius",
+        "dst": "Taurag3",
+        "required": 203.92
+    },
+    {
+        "src": "Vilnius",
+        "dst": "Telsiai",
+        "required": 204.79
+    },
+    {
+        "src": "Vilnius",
+        "dst": "Siauliai",
+        "required": 1469.5
+    },
+    {
+        "src": "Vilnius",
+        "dst": "Panevezys",
+        "required": 825.99
+    },
+    {
+        "src": "Vilnius",
+        "dst": "Visaginas",
+        "required": 173.34
+    },
+    {
+        "src": "Vilnius",
+        "dst": "Utena",
+        "required": 244.25
+    },
+    {
+        "src": "Kaunas",
+        "dst": "Vilnius",
+        "required": 3039.56
+    },
+    {
+        "src": "Kaunas",
+        "dst": "Alytus",
+        "required": 97.07
+    },
+    {
+        "src": "Kaunas",
+        "dst": "Klaipeda",
+        "required": 339.96
+    },
+    {
+        "src": "Kaunas",
+        "dst": "Taurag3",
+        "required": 41.84
+    },
+    {
+        "src": "Kaunas",
+        "dst": "Telsiai",
+        "required": 42.02
+    },
+    {
+        "src": "Kaunas",
+        "dst": "Siauliai",
+        "required": 301.49
+    },
+    {
+        "src": "Kaunas",
+        "dst": "Panevezys",
+        "required": 169.47
+    },
+    {
+        "src": "Kaunas",
+        "dst": "Visaginas",
+        "required": 35.56
+    },
+    {
+        "src": "Kaunas",
+        "dst": "Utena",
+        "required": 50.11
+    },
+    {
+        "src": "Alytus",
+        "dst": "Vilnius",
+        "required": 473.13
+    },
+    {
+        "src": "Alytus",
+        "dst": "Kaunas",
+        "required": 97.07
+    },
+    {
+        "src": "Alytus",
+        "dst": "Klaipeda",
+        "required": 52.92
+    },
+    {
+        "src": "Alytus",
+        "dst": "Taurag3",
+        "required": 6.51
+    },
+    {
+        "src": "Alytus",
+        "dst": "Telsiai",
+        "required": 6.54
+    },
+    {
+        "src": "Alytus",
+        "dst": "Siauliai",
+        "required": 46.93
+    },
+    {
+        "src": "Alytus",
+        "dst": "Panevezys",
+        "required": 26.38
+    },
+    {
+        "src": "Alytus",
+        "dst": "Visaginas",
+        "required": 5.54
+    },
+    {
+        "src": "Alytus",
+        "dst": "Utena",
+        "required": 7.8
+    },
+    {
+        "src": "Klaipeda",
+        "dst": "Vilnius",
+        "required": 1657.01
+    },
+    {
+        "src": "Klaipeda",
+        "dst": "Kaunas",
+        "required": 339.96
+    },
+    {
+        "src": "Klaipeda",
+        "dst": "Alytus",
+        "required": 52.92
+    },
+    {
+        "src": "Klaipeda",
+        "dst": "Taurag3",
+        "required": 22.81
+    },
+    {
+        "src": "Klaipeda",
+        "dst": "Telsiai",
+        "required": 22.91
+    },
+    {
+        "src": "Klaipeda",
+        "dst": "Siauliai",
+        "required": 164.36
+    },
+    {
+        "src": "Klaipeda",
+        "dst": "Panevezys",
+        "required": 92.38
+    },
+    {
+        "src": "Klaipeda",
+        "dst": "Visaginas",
+        "required": 19.39
+    },
+    {
+        "src": "Klaipeda",
+        "dst": "Utena",
+        "required": 27.32
+    },
+    {
+        "src": "Taurag3",
+        "dst": "Vilnius",
+        "required": 203.92
+    },
+    {
+        "src": "Taurag3",
+        "dst": "Kaunas",
+        "required": 41.84
+    },
+    {
+        "src": "Taurag3",
+        "dst": "Alytus",
+        "required": 6.51
+    },
+    {
+        "src": "Taurag3",
+        "dst": "Klaipeda",
+        "required": 22.81
+    },
+    {
+        "src": "Taurag3",
+        "dst": "Telsiai",
+        "required": 2.82
+    },
+    {
+        "src": "Taurag3",
+        "dst": "Siauliai",
+        "required": 20.23
+    },
+    {
+        "src": "Taurag3",
+        "dst": "Panevezys",
+        "required": 11.37
+    },
+    {
+        "src": "Taurag3",
+        "dst": "Visaginas",
+        "required": 2.39
+    },
+    {
+        "src": "Taurag3",
+        "dst": "Utena",
+        "required": 3.36
+    },
+    {
+        "src": "Telsiai",
+        "dst": "Vilnius",
+        "required": 204.79
+    },
+    {
+        "src": "Telsiai",
+        "dst": "Kaunas",
+        "required": 42.02
+    },
+    {
+        "src": "Telsiai",
+        "dst": "Alytus",
+        "required": 6.54
+    },
+    {
+        "src": "Telsiai",
+        "dst": "Klaipeda",
+        "required": 22.91
+    },
+    {
+        "src": "Telsiai",
+        "dst": "Taurag3",
+        "required": 2.82
+    },
+    {
+        "src": "Telsiai",
+        "dst": "Siauliai",
+        "required": 20.31
+    },
+    {
+        "src": "Telsiai",
+        "dst": "Panevezys",
+        "required": 11.42
+    },
+    {
+        "src": "Telsiai",
+        "dst": "Visaginas",
+        "required": 2.4
+    },
+    {
+        "src": "Telsiai",
+        "dst": "Utena",
+        "required": 3.38
+    },
+    {
+        "src": "Siauliai",
+        "dst": "Vilnius",
+        "required": 1469.5
+    },
+    {
+        "src": "Siauliai",
+        "dst": "Kaunas",
+        "required": 301.49
+    },
+    {
+        "src": "Siauliai",
+        "dst": "Alytus",
+        "required": 46.93
+    },
+    {
+        "src": "Siauliai",
+        "dst": "Klaipeda",
+        "required": 164.36
+    },
+    {
+        "src": "Siauliai",
+        "dst": "Taurag3",
+        "required": 20.23
+    },
+    {
+        "src": "Siauliai",
+        "dst": "Telsiai",
+        "required": 20.31
+    },
+    {
+        "src": "Siauliai",
+        "dst": "Panevezys",
+        "required": 81.93
+    },
+    {
+        "src": "Siauliai",
+        "dst": "Visaginas",
+        "required": 17.19
+    },
+    {
+        "src": "Siauliai",
+        "dst": "Utena",
+        "required": 24.23
+    },
+    {
+        "src": "Panevezys",
+        "dst": "Vilnius",
+        "required": 825.99
+    },
+    {
+        "src": "Panevezys",
+        "dst": "Kaunas",
+        "required": 169.47
+    },
+    {
+        "src": "Panevezys",
+        "dst": "Alytus",
+        "required": 26.38
+    },
+    {
+        "src": "Panevezys",
+        "dst": "Klaipeda",
+        "required": 92.38
+    },
+    {
+        "src": "Panevezys",
+        "dst": "Taurag3",
+        "required": 11.37
+    },
+    {
+        "src": "Panevezys",
+        "dst": "Telsiai",
+        "required": 11.42
+    },
+    {
+        "src": "Panevezys",
+        "dst": "Siauliai",
+        "required": 81.93
+    },
+    {
+        "src": "Panevezys",
+        "dst": "Visaginas",
+        "required": 9.66
+    },
+    {
+        "src": "Panevezys",
+        "dst": "Utena",
+        "required": 13.62
+    },
+    {
+        "src": "Visaginas",
+        "dst": "Vilnius",
+        "required": 173.34
+    },
+    {
+        "src": "Visaginas",
+        "dst": "Kaunas",
+        "required": 35.56
+    },
+    {
+        "src": "Visaginas",
+        "dst": "Alytus",
+        "required": 5.54
+    },
+    {
+        "src": "Visaginas",
+        "dst": "Klaipeda",
+        "required": 19.39
+    },
+    {
+        "src": "Visaginas",
+        "dst": "Taurag3",
+        "required": 2.39
+    },
+    {
+        "src": "Visaginas",
+        "dst": "Telsiai",
+        "required": 2.4
+    },
+    {
+        "src": "Visaginas",
+        "dst": "Siauliai",
+        "required": 17.19
+    },
+    {
+        "src": "Visaginas",
+        "dst": "Panevezys",
+        "required": 9.66
+    },
+    {
+        "src": "Visaginas",
+        "dst": "Utena",
+        "required": 2.86
+    },
+    {
+        "src": "Utena",
+        "dst": "Vilnius",
+        "required": 244.25
+    },
+    {
+        "src": "Utena",
+        "dst": "Kaunas",
+        "required": 50.11
+    },
+    {
+        "src": "Utena",
+        "dst": "Alytus",
+        "required": 7.8
+    },
+    {
+        "src": "Utena",
+        "dst": "Klaipeda",
+        "required": 27.32
+    },
+    {
+        "src": "Utena",
+        "dst": "Taurag3",
+        "required": 3.36
+    },
+    {
+        "src": "Utena",
+        "dst": "Telsiai",
+        "required": 3.38
+    },
+    {
+        "src": "Utena",
+        "dst": "Siauliai",
+        "required": 24.23
+    },
+    {
+        "src": "Utena",
+        "dst": "Panevezys",
+        "required": 13.62
+    },
+    {
+        "src": "Utena",
+        "dst": "Visaginas",
+        "required": 2.86
+    }
+]

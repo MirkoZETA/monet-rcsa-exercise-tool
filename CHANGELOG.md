@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-11
+
+### Added
+
+- Added topology and traffic-demand resources for Lithuania-10nodes and USA-75nodes.
+
 ## [0.3.0] - 2026-11-17
 
 ### Added
@@ -67,7 +73,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added TopoLib-based topology and traffic-demand resource generation.
 - Added CSV simulation reports and configurable output directories.
 
-[Unreleased]: https://github.com/MirkoZETA/monet-rcsa-exercise-tool/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/MirkoZETA/monet-rcsa-exercise-tool/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/MirkoZETA/monet-rcsa-exercise-tool/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/MirkoZETA/monet-rcsa-exercise-tool/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/MirkoZETA/monet-rcsa-exercise-tool/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/MirkoZETA/monet-rcsa-exercise-tool/compare/v0.1.1...v0.2.0
