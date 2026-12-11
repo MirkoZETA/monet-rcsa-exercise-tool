@@ -1,0 +1,2562 @@
+{
+    "name": "CORONET",
+    "nodes": [
+        {
+            "id": 0,
+            "weight": 0,
+            "latitude": 44.977753,
+            "longitude": -93.2650108,
+            "pop": 410939,
+            "DC": 62,
+            "IXP": 3,
+            "label": "Minneapolis"
+        },
+        {
+            "id": 1,
+            "weight": 0,
+            "latitude": 43.0410344,
+            "longitude": -87.9096783,
+            "pop": 563531,
+            "DC": 21,
+            "IXP": 1,
+            "label": "Milwaukee"
+        },
+        {
+            "id": 2,
+            "weight": 0,
+            "latitude": 41.88325,
+            "longitude": -87.6323879,
+            "pop": 2664452,
+            "DC": 165,
+            "IXP": 10,
+            "label": "Chicago"
+        },
+        {
+            "id": 3,
+            "weight": 0,
+            "latitude": 42.3297182,
+            "longitude": -83.0424533,
+            "pop": 645705,
+            "DC": 27,
+            "IXP": 1,
+            "label": "Detroit"
+        },
+        {
+            "id": 4,
+            "weight": 0,
+            "latitude": 41.6528052,
+            "longitude": -83.5378674,
+            "pop": 265638,
+            "DC": 3,
+            "IXP": 0,
+            "label": "Toledo"
+        },
+        {
+            "id": 5,
+            "weight": 0,
+            "latitude": 41.49932,
+            "longitude": -81.6943605,
+            "pop": 365379,
+            "DC": 24,
+            "IXP": 4,
+            "label": "Cleveland"
+        },
+        {
+            "id": 6,
+            "weight": 0,
+            "latitude": 42.8869004,
+            "longitude": -78.8788896,
+            "pop": 258071,
+            "DC": 22,
+            "IXP": 0,
+            "label": "Bufalo"
+        },
+        {
+            "id": 7,
+            "weight": 0,
+            "latitude": 43.1565779,
+            "longitude": -77.6088465,
+            "pop": 209802,
+            "DC": 5,
+            "IXP": 0,
+            "label": "Rochester"
+        },
+        {
+            "id": 8,
+            "weight": 0,
+            "latitude": 43.0494832,
+            "longitude": -76.1473977,
+            "pop": 144142,
+            "DC": 6,
+            "IXP": 0,
+            "label": "Syracuse"
+        },
+        {
+            "id": 9,
+            "weight": 0,
+            "latitude": 42.6518095,
+            "longitude": -73.7544707,
+            "pop": 101228,
+            "DC": 14,
+            "IXP": 0,
+            "label": "Albany"
+        },
+        {
+            "id": 10,
+            "weight": 0,
+            "latitude": 42.3555076,
+            "longitude": -71.0565364,
+            "pop": 653833,
+            "DC": 32,
+            "IXP": 3,
+            "label": "Boston"
+        },
+        {
+            "id": 11,
+            "weight": 0,
+            "latitude": 41.8245558,
+            "longitude": -71.414199,
+            "pop": 190934,
+            "DC": 7,
+            "IXP": 0,
+            "label": "Providence"
+        },
+        {
+            "id": 12,
+            "weight": 0,
+            "latitude": 41.7658043,
+            "longitude": -72.6733723,
+            "pop": 121054,
+            "DC": 6,
+            "IXP": 0,
+            "label": "Hartford"
+        },
+        {
+            "id": 13,
+            "weight": 0,
+            "latitude": 40.789142,
+            "longitude": -73.134961,
+            "pop": 34450,
+            "DC": 11,
+            "IXP": 0,
+            "label": "Long Island"
+        },
+        {
+            "id": 14,
+            "weight": 0,
+            "latitude": 40.7127753,
+            "longitude": -74.0059728,
+            "pop": 8804190,
+            "DC": 70,
+            "IXP": 11,
+            "label": "New York"
+        },
+        {
+            "id": 15,
+            "weight": 0,
+            "latitude": 40.7315293,
+            "longitude": -74.1744671,
+            "pop": 281944,
+            "DC": 15,
+            "IXP": 2,
+            "label": "Newark"
+        },
+        {
+            "id": 16,
+            "weight": 0,
+            "latitude": 41.410314,
+            "longitude": -75.661099,
+            "pop": 77118,
+            "DC": 9,
+            "IXP": 0,
+            "label": "Scranton"
+        },
+        {
+            "id": 17,
+            "weight": 0,
+            "latitude": 39.9525839,
+            "longitude": -75.1652215,
+            "pop": 1573916,
+            "DC": 39,
+            "IXP": 1,
+            "label": "Philadelphia"
+        },
+        {
+            "id": 18,
+            "weight": 0,
+            "latitude": 39.744655,
+            "longitude": -75.5483909,
+            "pop": 70898,
+            "DC": 18,
+            "IXP": 0,
+            "label": "Wilmington"
+        },
+        {
+            "id": 19,
+            "weight": 0,
+            "latitude": 39.2905023,
+            "longitude": -76.6104072,
+            "pop": 585708,
+            "DC": 14,
+            "IXP": 1,
+            "label": "Baltimore"
+        },
+        {
+            "id": 20,
+            "weight": 0,
+            "latitude": 40.4386612,
+            "longitude": -79.9972352,
+            "pop": 304391,
+            "DC": 37,
+            "IXP": 1,
+            "label": "Pittsburgh"
+        },
+        {
+            "id": 21,
+            "weight": 0,
+            "latitude": 38.9071923,
+            "longitude": -77.0368707,
+            "pop": 689545,
+            "DC": 7,
+            "IXP": 3,
+            "label": "Washington D.C."
+        },
+        {
+            "id": 22,
+            "weight": 0,
+            "latitude": 37.5407246,
+            "longitude": -77.4360481,
+            "pop": 226610,
+            "DC": 75,
+            "IXP": 2,
+            "label": "Richmond"
+        },
+        {
+            "id": 23,
+            "weight": 0,
+            "latitude": 36.8507689,
+            "longitude": -76.2858726,
+            "pop": 238005,
+            "DC": 8,
+            "IXP": 1,
+            "label": "Norfolk"
+        },
+        {
+            "id": 24,
+            "weight": 0,
+            "latitude": 39.9625112,
+            "longitude": -83.0032218,
+            "pop": 913175,
+            "DC": 121,
+            "IXP": 4,
+            "label": "Columbus"
+        },
+        {
+            "id": 25,
+            "weight": 0,
+            "latitude": 39.1031182,
+            "longitude": -84.5120196,
+            "pop": 311097,
+            "DC": 20,
+            "IXP": 2,
+            "label": "Cincinnati"
+        },
+        {
+            "id": 26,
+            "weight": 0,
+            "latitude": 38.2468618,
+            "longitude": -85.7663724,
+            "pop": 624444,
+            "DC": 24,
+            "IXP": 0,
+            "label": "Louisville"
+        },
+        {
+            "id": 27,
+            "weight": 0,
+            "latitude": 36.0725632,
+            "longitude": -79.791534,
+            "pop": 285342,
+            "DC": 7,
+            "IXP": 0,
+            "label": "Greensboro"
+        },
+        {
+            "id": 28,
+            "weight": 0,
+            "latitude": 35.7795897,
+            "longitude": -78.6381787,
+            "pop": 482295,
+            "DC": 12,
+            "IXP": 2,
+            "label": "Raleigh"
+        },
+        {
+            "id": 29,
+            "weight": 0,
+            "latitude": 35.2215548,
+            "longitude": -80.840116,
+            "pop": 911311,
+            "DC": 44,
+            "IXP": 3,
+            "label": "Charlotte"
+        },
+        {
+            "id": 30,
+            "weight": 0,
+            "latitude": 32.7833163,
+            "longitude": -79.9319664,
+            "pop": 132609,
+            "DC": 15,
+            "IXP": 1,
+            "label": "Charleston"
+        },
+        {
+            "id": 31,
+            "weight": 0,
+            "latitude": 30.3297566,
+            "longitude": -81.6591529,
+            "pop": 1009833,
+            "DC": 15,
+            "IXP": 1,
+            "label": "Jacksonville"
+        },
+        {
+            "id": 32,
+            "weight": 0,
+            "latitude": 28.5383832,
+            "longitude": -81.3789269,
+            "pop": 334854,
+            "DC": 14,
+            "IXP": 3,
+            "label": "Orlando"
+        },
+        {
+            "id": 33,
+            "weight": 0,
+            "latitude": 26.7144532,
+            "longitude": -80.0549456,
+            "pop": 120932,
+            "DC": 2,
+            "IXP": 0,
+            "label": "West Palm Beach"
+        },
+        {
+            "id": 34,
+            "weight": 0,
+            "latitude": 25.7616798,
+            "longitude": -80.1917902,
+            "pop": 487014,
+            "DC": 42,
+            "IXP": 6,
+            "label": "Miami"
+        },
+        {
+            "id": 35,
+            "weight": 0,
+            "latitude": 27.9516896,
+            "longitude": -82.4587527,
+            "pop": 414547,
+            "DC": 23,
+            "IXP": 3,
+            "label": "Tampa"
+        },
+        {
+            "id": 36,
+            "weight": 0,
+            "latitude": 30.4381828,
+            "longitude": -84.2806235,
+            "pop": 201731,
+            "DC": 4,
+            "IXP": 0,
+            "label": "Tallahassee"
+        },
+        {
+            "id": 37,
+            "weight": 0,
+            "latitude": 29.9508941,
+            "longitude": -90.0758356,
+            "pop": 362701,
+            "DC": 6,
+            "IXP": 0,
+            "label": "New Orleans"
+        },
+        {
+            "id": 38,
+            "weight": 0,
+            "latitude": 33.5185892,
+            "longitude": -86.8103567,
+            "pop": 196357,
+            "DC": 6,
+            "IXP": 0,
+            "label": "Birmingham"
+        },
+        {
+            "id": 39,
+            "weight": 0,
+            "latitude": 33.7501275,
+            "longitude": -84.3885209,
+            "pop": 510823,
+            "DC": 145,
+            "IXP": 7,
+            "label": "Atlanta"
+        },
+        {
+            "id": 40,
+            "weight": 0,
+            "latitude": 36.1626638,
+            "longitude": -86.7816016,
+            "pop": 689447,
+            "DC": 27,
+            "IXP": 1,
+            "label": "Nashville"
+        },
+        {
+            "id": 41,
+            "weight": 0,
+            "latitude": 35.1485812,
+            "longitude": -90.0518955,
+            "pop": 641608,
+            "DC": 12,
+            "IXP": 0,
+            "label": "Memphis"
+        },
+        {
+            "id": 42,
+            "weight": 0,
+            "latitude": 34.7444618,
+            "longitude": -92.2880157,
+            "pop": 202591,
+            "DC": 4,
+            "IXP": 0,
+            "label": "Little Rock"
+        },
+        {
+            "id": 43,
+            "weight": 0,
+            "latitude": 30.4514677,
+            "longitude": -91.1871466,
+            "pop": 227470,
+            "DC": 5,
+            "IXP": 0,
+            "label": "Baton Rouge"
+        },
+        {
+            "id": 44,
+            "weight": 0,
+            "latitude": 29.7600771,
+            "longitude": -95.3701108,
+            "pop": 2314157,
+            "DC": 55,
+            "IXP": 6,
+            "label": "Houston"
+        },
+        {
+            "id": 45,
+            "weight": 0,
+            "latitude": 32.7766642,
+            "longitude": -96.7969879,
+            "pop": 1326087,
+            "DC": 193,
+            "IXP": 10,
+            "label": "Dallas"
+        },
+        {
+            "id": 46,
+            "weight": 0,
+            "latitude": 35.4688692,
+            "longitude": -97.519539,
+            "pop": 681054,
+            "DC": 9,
+            "IXP": 1,
+            "label": "Oklahoma City"
+        },
+        {
+            "id": 47,
+            "weight": 0,
+            "latitude": 36.1551375,
+            "longitude": -95.989501,
+            "pop": 413066,
+            "DC": 26,
+            "IXP": 0,
+            "label": "Tulsa"
+        },
+        {
+            "id": 48,
+            "weight": 0,
+            "latitude": 39.0997265,
+            "longitude": -94.5785667,
+            "pop": 475378,
+            "DC": 13,
+            "IXP": 5,
+            "label": "Kansas City"
+        },
+        {
+            "id": 49,
+            "weight": 0,
+            "latitude": 38.627428,
+            "longitude": -90.1982439,
+            "pop": 279695,
+            "DC": 18,
+            "IXP": 0,
+            "label": "San Luis"
+        },
+        {
+            "id": 50,
+            "weight": 0,
+            "latitude": 39.8006593,
+            "longitude": -89.6449345,
+            "pop": 114394,
+            "DC": 0,
+            "IXP": 2,
+            "label": "Springfield"
+        },
+        {
+            "id": 51,
+            "weight": 0,
+            "latitude": 41.2565369,
+            "longitude": -95.9345034,
+            "pop": 486051,
+            "DC": 18,
+            "IXP": 1,
+            "label": "Omaha"
+        },
+        {
+            "id": 52,
+            "weight": 0,
+            "latitude": 30.267153,
+            "longitude": -97.7430608,
+            "pop": 974447,
+            "DC": 40,
+            "IXP": 1,
+            "label": "Austin"
+        },
+        {
+            "id": 53,
+            "weight": 0,
+            "latitude": 29.4251905,
+            "longitude": -98.4945922,
+            "pop": 1526656,
+            "DC": 50,
+            "IXP": 2,
+            "label": "San Antonio"
+        },
+        {
+            "id": 54,
+            "weight": 0,
+            "latitude": 31.7618778,
+            "longitude": -106.4850217,
+            "pop": 1512450,
+            "DC": 8,
+            "IXP": 2,
+            "label": "El Paso"
+        },
+        {
+            "id": 55,
+            "weight": 0,
+            "latitude": 32.2539787,
+            "longitude": -110.9741769,
+            "pop": 542629,
+            "DC": 9,
+            "IXP": 0,
+            "label": "Tucson"
+        },
+        {
+            "id": 56,
+            "weight": 0,
+            "latitude": 35.0843859,
+            "longitude": -106.650422,
+            "pop": 564559,
+            "DC": 17,
+            "IXP": 2,
+            "label": "Albuquerque"
+        },
+        {
+            "id": 57,
+            "weight": 0,
+            "latitude": 39.7392358,
+            "longitude": -104.990251,
+            "pop": 729019,
+            "DC": 49,
+            "IXP": 6,
+            "label": "Denver"
+        },
+        {
+            "id": 58,
+            "weight": 0,
+            "latitude": 46.8041643,
+            "longitude": -100.7877616,
+            "pop": 75092,
+            "DC": 1,
+            "IXP": 0,
+            "label": "Bismarck"
+        },
+        {
+            "id": 59,
+            "weight": 0,
+            "latitude": 45.7827769,
+            "longitude": -108.5045938,
+            "pop": 117116,
+            "DC": 2,
+            "IXP": 1,
+            "label": "Billings"
+        },
+        {
+            "id": 60,
+            "weight": 0,
+            "latitude": 47.6579711,
+            "longitude": -117.4235319,
+            "pop": 229447,
+            "DC": 7,
+            "IXP": 0,
+            "label": "Spokane"
+        },
+        {
+            "id": 61,
+            "weight": 0,
+            "latitude": 47.6061389,
+            "longitude": -122.3328481,
+            "pop": 780995,
+            "DC": 58,
+            "IXP": 5,
+            "label": "Seattle"
+        },
+        {
+            "id": 62,
+            "weight": 0,
+            "latitude": 45.515232,
+            "longitude": -122.6783853,
+            "pop": 652503,
+            "DC": 32,
+            "IXP": 1,
+            "label": "Portland"
+        },
+        {
+            "id": 63,
+            "weight": 0,
+            "latitude": 40.7605601,
+            "longitude": -111.8881397,
+            "pop": 215548,
+            "DC": 29,
+            "IXP": 2,
+            "label": "Salt Lake City"
+        },
+        {
+            "id": 64,
+            "weight": 0,
+            "latitude": 36.171563,
+            "longitude": -115.1391009,
+            "pop": 641903,
+            "DC": 34,
+            "IXP": 5,
+            "label": "Las Vegas"
+        },
+        {
+            "id": 65,
+            "weight": 0,
+            "latitude": 33.4482948,
+            "longitude": -112.0725488,
+            "pop": 1650070,
+            "DC": 152,
+            "IXP": 5,
+            "label": "Phoenix"
+        },
+        {
+            "id": 66,
+            "weight": 0,
+            "latitude": 32.715738,
+            "longitude": -117.1610838,
+            "pop": 1404452,
+            "DC": 14,
+            "IXP": 0,
+            "label": "San Diego"
+        },
+        {
+            "id": 67,
+            "weight": 0,
+            "latitude": 34.0549076,
+            "longitude": -118.242643,
+            "pop": 3820914,
+            "DC": 71,
+            "IXP": 9,
+            "label": "Los Angeles"
+        },
+        {
+            "id": 68,
+            "weight": 0,
+            "latitude": 34.420285,
+            "longitude": -119.698935,
+            "pop": 91842,
+            "DC": 2,
+            "IXP": 0,
+            "label": "Santa Barbara"
+        },
+        {
+            "id": 69,
+            "weight": 0,
+            "latitude": 36.7377981,
+            "longitude": -119.7871247,
+            "pop": 542107,
+            "DC": 3,
+            "IXP": 0,
+            "label": "Fresno"
+        },
+        {
+            "id": 70,
+            "weight": 0,
+            "latitude": 37.7749295,
+            "longitude": -122.4194155,
+            "pop": 827526,
+            "DC": 16,
+            "IXP": 4,
+            "label": "San Francisco"
+        },
+        {
+            "id": 71,
+            "weight": 0,
+            "latitude": 37.8043514,
+            "longitude": -122.2711639,
+            "pop": 419267,
+            "DC": 1,
+            "IXP": 1,
+            "label": "Oakland"
+        },
+        {
+            "id": 72,
+            "weight": 0,
+            "latitude": 38.5781342,
+            "longitude": -121.4944209,
+            "pop": 524943,
+            "DC": 22,
+            "IXP": 1,
+            "label": "Sacramento"
+        },
+        {
+            "id": 73,
+            "weight": 0,
+            "latitude": 37.33874,
+            "longitude": -121.8852525,
+            "pop": 997368,
+            "DC": 47,
+            "IXP": 8,
+            "label": "San Jose"
+        },
+        {
+            "id": 74,
+            "weight": 0,
+            "latitude": 32.4534878,
+            "longitude": -99.7312829,
+            "pop": 125182,
+            "DC": 10,
+            "IXP": 0,
+            "label": "Abilene"
+        }
+    ],
+    "links": [
+        {
+            "id": 0,
+            "src": 61,
+            "dst": 62,
+            "length": 309.79,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 1,
+            "src": 60,
+            "dst": 61,
+            "length": 479.25,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 2,
+            "src": 59,
+            "dst": 60,
+            "length": 924.86,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 3,
+            "src": 57,
+            "dst": 59,
+            "length": 952.37,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 4,
+            "src": 57,
+            "dst": 63,
+            "length": 770.98,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 5,
+            "src": 62,
+            "dst": 63,
+            "length": 1328.26,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 6,
+            "src": 72,
+            "dst": 62,
+            "length": 1008.68,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 7,
+            "src": 71,
+            "dst": 72,
+            "length": 142.42,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 8,
+            "src": 70,
+            "dst": 71,
+            "length": 17.57,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 9,
+            "src": 70,
+            "dst": 73,
+            "length": 88.23,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 10,
+            "src": 73,
+            "dst": 68,
+            "length": 493.17,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 11,
+            "src": 69,
+            "dst": 71,
+            "length": 322.71,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 12,
+            "src": 63,
+            "dst": 71,
+            "length": 1236.58,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 13,
+            "src": 67,
+            "dst": 68,
+            "length": 185.29,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 14,
+            "src": 66,
+            "dst": 67,
+            "length": 238.22,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 15,
+            "src": 69,
+            "dst": 67,
+            "length": 422.43,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 16,
+            "src": 64,
+            "dst": 69,
+            "length": 549.67,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 17,
+            "src": 65,
+            "dst": 66,
+            "length": 624.9,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 18,
+            "src": 55,
+            "dst": 65,
+            "length": 225.02,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 19,
+            "src": 64,
+            "dst": 65,
+            "length": 534.78,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 20,
+            "src": 54,
+            "dst": 55,
+            "length": 559.63,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 21,
+            "src": 56,
+            "dst": 54,
+            "length": 503.5,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 22,
+            "src": 64,
+            "dst": 56,
+            "length": 996.69,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 23,
+            "src": 63,
+            "dst": 64,
+            "length": 757.95,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 24,
+            "src": 57,
+            "dst": 56,
+            "length": 691.75,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 25,
+            "src": 45,
+            "dst": 56,
+            "length": 1221.32,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 26,
+            "src": 74,
+            "dst": 54,
+            "length": 844.44,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 27,
+            "src": 74,
+            "dst": 45,
+            "length": 355.46,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 28,
+            "src": 53,
+            "dst": 54,
+            "length": 1050.37,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 29,
+            "src": 53,
+            "dst": 52,
+            "length": 158.68,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 30,
+            "src": 44,
+            "dst": 52,
+            "length": 309.27,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 31,
+            "src": 45,
+            "dst": 44,
+            "length": 483.6,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 32,
+            "src": 46,
+            "dst": 47,
+            "length": 204.86,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 33,
+            "src": 46,
+            "dst": 45,
+            "length": 387.33,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 34,
+            "src": 48,
+            "dst": 47,
+            "length": 465.44,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 35,
+            "src": 51,
+            "dst": 57,
+            "length": 1033.86,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 36,
+            "src": 48,
+            "dst": 51,
+            "length": 329.67,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 37,
+            "src": 58,
+            "dst": 59,
+            "length": 795.37,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 38,
+            "src": 0,
+            "dst": 58,
+            "length": 809.86,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 39,
+            "src": 0,
+            "dst": 51,
+            "length": 604.16,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 40,
+            "src": 43,
+            "dst": 44,
+            "length": 537.57,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 41,
+            "src": 37,
+            "dst": 43,
+            "length": 153.35,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 42,
+            "src": 38,
+            "dst": 37,
+            "length": 652.03,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 43,
+            "src": 40,
+            "dst": 38,
+            "length": 380.38,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 44,
+            "src": 42,
+            "dst": 45,
+            "length": 609.06,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 45,
+            "src": 41,
+            "dst": 42,
+            "length": 262.73,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 46,
+            "src": 41,
+            "dst": 40,
+            "length": 413.32,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 47,
+            "src": 40,
+            "dst": 26,
+            "length": 320.12,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 48,
+            "src": 49,
+            "dst": 26,
+            "length": 507.49,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 49,
+            "src": 48,
+            "dst": 49,
+            "length": 498.3,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 50,
+            "src": 2,
+            "dst": 50,
+            "length": 369.32,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 51,
+            "src": 49,
+            "dst": 50,
+            "length": 181.29,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 52,
+            "src": 0,
+            "dst": 1,
+            "length": 621.57,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 53,
+            "src": 2,
+            "dst": 1,
+            "length": 164.92,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 54,
+            "src": 3,
+            "dst": 2,
+            "length": 496.64,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 55,
+            "src": 3,
+            "dst": 4,
+            "length": 112.06,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 56,
+            "src": 5,
+            "dst": 4,
+            "length": 203.25,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 57,
+            "src": 24,
+            "dst": 5,
+            "length": 264.96,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 58,
+            "src": 25,
+            "dst": 24,
+            "length": 210.62,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 59,
+            "src": 26,
+            "dst": 25,
+            "length": 181.44,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 60,
+            "src": 36,
+            "dst": 37,
+            "length": 732.42,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 61,
+            "src": 35,
+            "dst": 36,
+            "length": 424.15,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 62,
+            "src": 34,
+            "dst": 35,
+            "length": 434.95,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 63,
+            "src": 34,
+            "dst": 33,
+            "length": 153.07,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 64,
+            "src": 32,
+            "dst": 33,
+            "length": 315.18,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 65,
+            "src": 31,
+            "dst": 32,
+            "length": 261.97,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 66,
+            "src": 39,
+            "dst": 38,
+            "length": 292.42,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 67,
+            "src": 31,
+            "dst": 39,
+            "length": 603.46,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 68,
+            "src": 30,
+            "dst": 31,
+            "length": 410.56,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 69,
+            "src": 28,
+            "dst": 30,
+            "length": 461.97,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 70,
+            "src": 29,
+            "dst": 39,
+            "length": 472.67,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 71,
+            "src": 27,
+            "dst": 29,
+            "length": 175.14,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 72,
+            "src": 28,
+            "dst": 27,
+            "length": 144.0,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 73,
+            "src": 26,
+            "dst": 27,
+            "length": 759.74,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 74,
+            "src": 22,
+            "dst": 27,
+            "length": 343.71,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 75,
+            "src": 28,
+            "dst": 23,
+            "length": 313.71,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 76,
+            "src": 21,
+            "dst": 22,
+            "length": 204.61,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 77,
+            "src": 21,
+            "dst": 25,
+            "length": 840.41,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 78,
+            "src": 20,
+            "dst": 24,
+            "length": 340.07,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 79,
+            "src": 19,
+            "dst": 21,
+            "length": 73.37,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 80,
+            "src": 19,
+            "dst": 20,
+            "length": 412.87,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 81,
+            "src": 18,
+            "dst": 23,
+            "length": 423.7,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 82,
+            "src": 19,
+            "dst": 18,
+            "length": 134.89,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 83,
+            "src": 19,
+            "dst": 17,
+            "length": 188.14,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 84,
+            "src": 18,
+            "dst": 15,
+            "length": 207.98,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 85,
+            "src": 14,
+            "dst": 17,
+            "length": 168.1,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 86,
+            "src": 14,
+            "dst": 15,
+            "length": 19.44,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 87,
+            "src": 16,
+            "dst": 17,
+            "length": 218.53,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 88,
+            "src": 16,
+            "dst": 14,
+            "length": 206.87,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 89,
+            "src": 20,
+            "dst": 16,
+            "length": 493.9,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 90,
+            "src": 14,
+            "dst": 13,
+            "length": 95.8,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 91,
+            "src": 12,
+            "dst": 13,
+            "length": 151.94,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 92,
+            "src": 11,
+            "dst": 12,
+            "length": 136.95,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 93,
+            "src": 10,
+            "dst": 11,
+            "length": 87.48,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 94,
+            "src": 9,
+            "dst": 10,
+            "length": 290.73,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 95,
+            "src": 16,
+            "dst": 8,
+            "length": 245.31,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 96,
+            "src": 9,
+            "dst": 8,
+            "length": 259.3,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 97,
+            "src": 7,
+            "dst": 8,
+            "length": 153.36,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 98,
+            "src": 6,
+            "dst": 7,
+            "length": 140.76,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 99,
+            "src": 5,
+            "dst": 6,
+            "length": 361.74,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 100,
+            "src": 62,
+            "dst": 61,
+            "length": 309.79,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 101,
+            "src": 61,
+            "dst": 60,
+            "length": 479.25,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 102,
+            "src": 60,
+            "dst": 59,
+            "length": 924.86,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 103,
+            "src": 59,
+            "dst": 57,
+            "length": 952.37,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 104,
+            "src": 63,
+            "dst": 57,
+            "length": 770.98,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 105,
+            "src": 63,
+            "dst": 62,
+            "length": 1328.26,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 106,
+            "src": 62,
+            "dst": 72,
+            "length": 1008.68,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 107,
+            "src": 72,
+            "dst": 71,
+            "length": 142.42,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 108,
+            "src": 71,
+            "dst": 70,
+            "length": 17.57,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 109,
+            "src": 73,
+            "dst": 70,
+            "length": 88.23,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 110,
+            "src": 68,
+            "dst": 73,
+            "length": 493.17,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 111,
+            "src": 71,
+            "dst": 69,
+            "length": 322.71,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 112,
+            "src": 71,
+            "dst": 63,
+            "length": 1236.58,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 113,
+            "src": 68,
+            "dst": 67,
+            "length": 185.29,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 114,
+            "src": 67,
+            "dst": 66,
+            "length": 238.22,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 115,
+            "src": 67,
+            "dst": 69,
+            "length": 422.43,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 116,
+            "src": 69,
+            "dst": 64,
+            "length": 549.67,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 117,
+            "src": 66,
+            "dst": 65,
+            "length": 624.9,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 118,
+            "src": 65,
+            "dst": 55,
+            "length": 225.02,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 119,
+            "src": 65,
+            "dst": 64,
+            "length": 534.78,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 120,
+            "src": 55,
+            "dst": 54,
+            "length": 559.63,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 121,
+            "src": 54,
+            "dst": 56,
+            "length": 503.5,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 122,
+            "src": 56,
+            "dst": 64,
+            "length": 996.69,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 123,
+            "src": 64,
+            "dst": 63,
+            "length": 757.95,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 124,
+            "src": 56,
+            "dst": 57,
+            "length": 691.75,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 125,
+            "src": 56,
+            "dst": 45,
+            "length": 1221.32,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 126,
+            "src": 54,
+            "dst": 74,
+            "length": 844.44,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 127,
+            "src": 45,
+            "dst": 74,
+            "length": 355.46,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 128,
+            "src": 54,
+            "dst": 53,
+            "length": 1050.37,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 129,
+            "src": 52,
+            "dst": 53,
+            "length": 158.68,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 130,
+            "src": 52,
+            "dst": 44,
+            "length": 309.27,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 131,
+            "src": 44,
+            "dst": 45,
+            "length": 483.6,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 132,
+            "src": 47,
+            "dst": 46,
+            "length": 204.86,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 133,
+            "src": 45,
+            "dst": 46,
+            "length": 387.33,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 134,
+            "src": 47,
+            "dst": 48,
+            "length": 465.44,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 135,
+            "src": 57,
+            "dst": 51,
+            "length": 1033.86,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 136,
+            "src": 51,
+            "dst": 48,
+            "length": 329.67,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 137,
+            "src": 59,
+            "dst": 58,
+            "length": 795.37,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 138,
+            "src": 58,
+            "dst": 0,
+            "length": 809.86,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 139,
+            "src": 51,
+            "dst": 0,
+            "length": 604.16,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 140,
+            "src": 44,
+            "dst": 43,
+            "length": 537.57,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 141,
+            "src": 43,
+            "dst": 37,
+            "length": 153.35,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 142,
+            "src": 37,
+            "dst": 38,
+            "length": 652.03,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 143,
+            "src": 38,
+            "dst": 40,
+            "length": 380.38,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 144,
+            "src": 45,
+            "dst": 42,
+            "length": 609.06,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 145,
+            "src": 42,
+            "dst": 41,
+            "length": 262.73,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 146,
+            "src": 40,
+            "dst": 41,
+            "length": 413.32,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 147,
+            "src": 26,
+            "dst": 40,
+            "length": 320.12,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 148,
+            "src": 26,
+            "dst": 49,
+            "length": 507.49,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 149,
+            "src": 49,
+            "dst": 48,
+            "length": 498.3,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 150,
+            "src": 50,
+            "dst": 2,
+            "length": 369.32,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 151,
+            "src": 50,
+            "dst": 49,
+            "length": 181.29,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 152,
+            "src": 1,
+            "dst": 0,
+            "length": 621.57,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 153,
+            "src": 1,
+            "dst": 2,
+            "length": 164.92,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 154,
+            "src": 2,
+            "dst": 3,
+            "length": 496.64,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 155,
+            "src": 4,
+            "dst": 3,
+            "length": 112.06,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 156,
+            "src": 4,
+            "dst": 5,
+            "length": 203.25,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 157,
+            "src": 5,
+            "dst": 24,
+            "length": 264.96,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 158,
+            "src": 24,
+            "dst": 25,
+            "length": 210.62,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 159,
+            "src": 25,
+            "dst": 26,
+            "length": 181.44,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 160,
+            "src": 37,
+            "dst": 36,
+            "length": 732.42,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 161,
+            "src": 36,
+            "dst": 35,
+            "length": 424.15,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 162,
+            "src": 35,
+            "dst": 34,
+            "length": 434.95,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 163,
+            "src": 33,
+            "dst": 34,
+            "length": 153.07,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 164,
+            "src": 33,
+            "dst": 32,
+            "length": 315.18,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 165,
+            "src": 32,
+            "dst": 31,
+            "length": 261.97,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 166,
+            "src": 38,
+            "dst": 39,
+            "length": 292.42,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 167,
+            "src": 39,
+            "dst": 31,
+            "length": 603.46,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 168,
+            "src": 31,
+            "dst": 30,
+            "length": 410.56,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 169,
+            "src": 30,
+            "dst": 28,
+            "length": 461.97,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 170,
+            "src": 39,
+            "dst": 29,
+            "length": 472.67,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 171,
+            "src": 29,
+            "dst": 27,
+            "length": 175.14,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 172,
+            "src": 27,
+            "dst": 28,
+            "length": 144.0,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 173,
+            "src": 27,
+            "dst": 26,
+            "length": 759.74,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 174,
+            "src": 27,
+            "dst": 22,
+            "length": 343.71,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 175,
+            "src": 23,
+            "dst": 28,
+            "length": 313.71,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 176,
+            "src": 22,
+            "dst": 21,
+            "length": 204.61,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 177,
+            "src": 25,
+            "dst": 21,
+            "length": 840.41,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 178,
+            "src": 24,
+            "dst": 20,
+            "length": 340.07,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 179,
+            "src": 21,
+            "dst": 19,
+            "length": 73.37,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 180,
+            "src": 20,
+            "dst": 19,
+            "length": 412.87,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 181,
+            "src": 23,
+            "dst": 18,
+            "length": 423.7,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 182,
+            "src": 18,
+            "dst": 19,
+            "length": 134.89,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 183,
+            "src": 17,
+            "dst": 19,
+            "length": 188.14,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 184,
+            "src": 15,
+            "dst": 18,
+            "length": 207.98,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 185,
+            "src": 17,
+            "dst": 14,
+            "length": 168.1,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 186,
+            "src": 15,
+            "dst": 14,
+            "length": 19.44,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 187,
+            "src": 17,
+            "dst": 16,
+            "length": 218.53,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 188,
+            "src": 14,
+            "dst": 16,
+            "length": 206.87,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 189,
+            "src": 16,
+            "dst": 20,
+            "length": 493.9,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 190,
+            "src": 13,
+            "dst": 14,
+            "length": 95.8,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 191,
+            "src": 13,
+            "dst": 12,
+            "length": 151.94,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 192,
+            "src": 12,
+            "dst": 11,
+            "length": 136.95,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 193,
+            "src": 11,
+            "dst": 10,
+            "length": 87.48,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 194,
+            "src": 10,
+            "dst": 9,
+            "length": 290.73,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 195,
+            "src": 8,
+            "dst": 16,
+            "length": 245.31,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 196,
+            "src": 8,
+            "dst": 9,
+            "length": 259.3,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 197,
+            "src": 8,
+            "dst": 7,
+            "length": 153.36,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 198,
+            "src": 7,
+            "dst": 6,
+            "length": 140.76,
+            "fibers": {
+                "SSMF": 1
+            }
+        },
+        {
+            "id": 199,
+            "src": 6,
+            "dst": 5,
+            "length": 361.74,
+            "fibers": {
+                "SSMF": 1
+            }
+        }
+    ],
+    "reference": {
+        "url": "",
+        "paper": "",
+        "doi": ""
+    }
+}

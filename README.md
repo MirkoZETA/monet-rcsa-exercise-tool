@@ -12,27 +12,27 @@ Pull the published Docker image and run a simulation:
 ### Unix (Linux, macOS, and WSL)
 
 ```bash
-docker pull ghcr.io/mirkozeta/monet-rcsa-exercise-tool:0.3.0
+docker pull ghcr.io/mirkozeta/monet-rcsa-exercise-tool:0.3.1
 
 mkdir -p results
 
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   -v "$(pwd)/results:/results" \
-  ghcr.io/mirkozeta/monet-rcsa-exercise-tool:0.3.0 \
+  ghcr.io/mirkozeta/monet-rcsa-exercise-tool:0.3.1 \
   Germany-14nodes 1 3 1 1 1 /results/run-001
 ```
 
 ### Windows (PowerShell)
 
 ```powershell
-docker pull ghcr.io/mirkozeta/monet-rcsa-exercise-tool:0.3.0
+docker pull ghcr.io/mirkozeta/monet-rcsa-exercise-tool:0.3.1
 
 New-Item -ItemType Directory -Force results
 
 docker run --rm `
   --mount "type=bind,source=$($PWD.Path)\results,target=/results" `
-  ghcr.io/mirkozeta/monet-rcsa-exercise-tool:0.3.0 `
+  ghcr.io/mirkozeta/monet-rcsa-exercise-tool:0.3.1 `
   Germany-14nodes 1 3 1 1 1 /results/run-001
 ```
 
@@ -113,6 +113,8 @@ monet-exercise NETWORK ROUTE_SET K ROUTE_ORDERING BITRATE_SET SPECTRUM_ALLOCATIO
   - `Germany-50nodes`
   - `Spain-21nodes`
   - `USA-14nodes`
+  - `USA-75nodes`
+  - `Lithuania-10nodes`
   - `Japan-12nodes`
   - `UK-21nodes`
   - `Europe-20nodes`

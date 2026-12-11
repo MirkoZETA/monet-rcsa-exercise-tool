@@ -2,13 +2,13 @@
   "schema_version": "monet-contract/1",
   "backend": {
     "id": "monet_rcsa_exercise_tool",
-    "release": "0.3.0"
+    "release": "0.3.1"
   },
   "name": "MONet",
   "docker": {
     "image": "ghcr.io/mirkozeta/monet-rcsa-exercise-tool@sha256:f5cb51337be68bd80f968947f0613e461a490dca5f166392842cd0317d452b83"
   },
-  "description": "MONet production backend v0.3.0: six topologies, five spectrum allocation algorithms, typed scientific reports and eleven educational plots.",
+  "description": "MONet production backend v0.3.1: eight topologies, five spectrum allocation algorithms, typed scientific reports and eleven educational plots.",
   "parameters": [
     {
       "id": "network",
@@ -47,6 +47,16 @@
           "id": "europe_20",
           "label": "Europe (20 nodes)",
           "token": "Europe-20nodes"
+        },
+        {
+          "id": "lithuania_10",
+          "label": "Lithuania (10 nodes)",
+          "token": "Lithuania-10nodes"
+        },
+        {
+          "id": "usa_75",
+          "label": "USA (75 nodes)",
+          "token": "USA-75nodes"
         }
       ],
       "required": true,
@@ -1665,6 +1675,16 @@
       {
         "id": "europe_20",
         "backend_path": "resources/topologies/Europe-20nodes.json",
+        "format": "monet-topology/1"
+      },
+      {
+        "id": "lithuania_10",
+        "backend_path": "resources/topologies/Lithuania-10nodes.json",
+        "format": "monet-topology/1"
+      },
+      {
+        "id": "usa_75",
+        "backend_path": "resources/topologies/USA-75nodes.json",
         "format": "monet-topology/1"
       }
     ]
