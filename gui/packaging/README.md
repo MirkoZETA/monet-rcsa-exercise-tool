@@ -7,19 +7,47 @@ root. Docker is required to run simulations and retrieve uncached topology data.
 
 ## Windows x86_64
 
-Use Windows with Python 3.12 x64 and Git. In PowerShell:
+Build on Windows with Python 3.12 x64, Git and PowerShell. The package targets
+Windows 10 version 1809 or later and Windows 11 on x86_64. The build host
+needs the external x64 Visual C++ Redistributable to run the application.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\gui\packaging\build_windows.ps1
-# Explicit interpreter if Python Launcher is unavailable:
-.\gui\packaging\build_windows.ps1 -PythonExe 'C:\Python312\python.exe'
+.\gui\packaging\build_windows.ps1
+.\gui\packaging\build_windows_installer.ps1 -Output "$env:TEMP\monet-artifact" -IncludePackage
 ```
 
-ExecutionPolicy applies to that process only. The script creates/reuses
-`.venv-windows-build`, installs the hash-locked Windows requirements, verifies the
-environment and runs PyInstaller. First build needs access to PyPI. Output is
-`dist\MONet-GUI\MONet-GUI.exe`: keep the entire folder and `_internal` together.
-`build-info.json` records commit/branch, dirty files and dependency versions.
+The first command creates or reuses `.venv-windows-build`, installs the
+hash-locked Windows requirements, verifies the environment and builds the
+internal PyInstaller bundle at `dist\MONet-GUI`. The second obtains and
+verifies the pinned Inno Setup compiler and creates the single
+`MONet-GUI-0.1.1-windows-x86_64-Setup.exe`. Keep the onedir bundle for
+inspection and retain the reported compiler, installer recipe, notice and
+binary SHA-256 values with the build revision. The installer uses Inno Setup
+6.7.4 and RemObjects Pascal Script. The installed `windows-installer-notices.txt`
+records their notices. [Inno Setup source](https://github.com/jrsoftware/issrc/tree/is-6_7_4)
+[RemObjects Pascal Script](https://www.remobjects.com/ps/)
+
+Setup installs per user under `%LOCALAPPDATA%\Programs\MONet GUI`. It
+checks for Microsoft Visual C++ Redistributable x64 version 14.52.37025.0
+or later. When missing, Setup asks before downloading the Microsoft installer
+over HTTPS. Windows verifies the signature, publisher, installer identity
+and minimum version before interactive Microsoft setup starts. For unattended
+installation, install the prerequisite first.
+[Microsoft download for manual installation](https://aka.ms/vc14/vc_redist.x64.exe)
+
+The installed `MONet-GUI.exe` starts directly from its shortcuts. For library
+replacement, copy the installed application directory or replace the
+compatible shared libraries in place with MONet GUI closed.
+[Rebuild and replacement guide](rebuild-and-replace.md)
+
+The Windows build uses the hash-locked NumPy wheel and pinned delvewheel as
+a build tool. It rewrites the two affected NumPy extension imports in
+disposable build copies to use the standard `msvcp140.dll` name, updates their
+wheel RECORD entries and removes the app-local runtime files from collection.
+Keep the original NumPy notices. Preserve the recipes and tool and wheel
+identities with corresponding source to reproduce the modified extensions.
+`build-info.json` and the native report record original and modified hashes,
+the exact transformation and the external runtime prerequisite.
 
 `-Clean` rebuilds the recipe's environment and selected output/intermediate
 folders; it does not delete simulation results. `-Console` builds a separate
@@ -72,20 +100,23 @@ Windows x86_64, Ubuntu 24.04 x86_64, and both native macOS architectures.
 Each job uses Python 3.12 and an architecture-specific hash lock. The workflow
 uses read-only repository permissions.
 
-- With the default `upload_artifacts=false`, the collector runs with
-  `--reports-only`. Successful jobs upload the `reports/` directory, which
+- With the default `upload_artifacts=false`, successful jobs upload the
+  `reports/` directory, which
   includes build metadata, the legal inventory and texts, checksums, and gaps.
+  The Windows job still compiles and tests the installer.
 - With `upload_artifacts=true`, successful jobs also upload the complete
-  package, manifest and SHA-256 file as workflow artifacts.
+  package, manifest and SHA-256 file as workflow artifacts. The Windows job
+  retains a separate onedir artifact for private inspection.
 
 The collector checks contract/schema hashes and absence of bundled topology data, Qt/Matplotlib resources and
 macOS architecture/development signature. Its manifest records source commit,
 platform, Python/dependencies, backend/image and archive SHA-256, with separate
 build, frozen-startup, Docker and end-to-end statuses. The collector reads the
-GUI version from `gui/pyproject.toml`. Archives use
-`MONet-GUI-0.1.1-<platform>-<arch>`: Windows/macOS `.zip`,
-Linux `.tar.gz`, plus `<archive>.manifest.json` and `<archive>.sha256`. Each
-contains the shared `legal/` notice inventory and retained original texts.
+GUI version from `gui/pyproject.toml`. Packages use
+`MONet-GUI-0.1.1-<platform>-<arch>` with `-Setup.exe` on Windows, `.zip`
+on macOS and `.tar.gz` on Linux. Each package includes the `legal/` notice
+inventory and retained original texts and has a companion manifest and
+SHA-256 record.
 The collector checks their hashes but does not approve redistribution.
 
 CI's opt-in `--probe` launches the actual executable offscreen from an isolated
@@ -94,15 +125,20 @@ active contract plus a surviving process establishes bounded startup/import/basi
 Qt initialization, not interactive MainWindow or simulation success. The probe
 is restricted to disposable GitHub runners. Windows uses temporary LOCALAPPDATA;
 macOS uses the fresh runner account's otherwise absent Application Support
-record and refuses an existing active record. No HOME override is used. Local
-collection does not probe by default, and local `--probe` is refused.
+record and refuses an existing active record. The Windows job tests install,
+payload hashes, shortcuts, direct startup, reinstall and uninstall with the
+runner runtime already present. Interactive prerequisite setup needs a
+desktop test. Local collection runs without the CI probe.
 
 ## Verify a native build
 
 - Start Docker Desktop with Linux containers or an accessible Linux engine.
   Check `docker --version` and `docker info`; startup must explain missing engine,
   image or permissions and offer Retry after the problem is corrected.
-- Launch the complete bundle from a different working directory. Submit a short
+- Launch the complete bundle from a different working directory. On Windows,
+  use the installer and check its missing, older and sufficient x64 runtime
+  paths in disposable environments. Test the refreshed package on an actual
+  Windows 10 desktop separately from Windows Server CI. Submit a short
   default simulation and check that **View** enables after validation. Cancel a
   separate running job and confirm it stops. Results are saved automatically
   under Documents → `MONet GUI/results`.

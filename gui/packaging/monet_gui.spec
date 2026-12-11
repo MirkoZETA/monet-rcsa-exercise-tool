@@ -1,6 +1,7 @@
 # Windows-only onedir recipe. Run through build_windows.ps1.
 import os
 import sys
+import json
 from pathlib import Path
 
 if sys.platform != 'win32':
@@ -28,10 +29,25 @@ a = Analysis(
               'matplotlib.tests', 'numpy.tests'],
     noarchive=False,
 )
-# Shared build-only legal collection uses the actual Analysis file selection.
+# Remove verified app-local runtimes before building the legal inventory.
 sys.path.insert(0, str(root / 'gui/packaging'))
+from collect_native_artifact import (
+    WINDOWS_RUNTIME, filter_windows_runtime, numpy_transformation, prepare_windows_numpy,
+)
 from distribution_notices import collect_notice_datas
-a.datas += collect_notice_datas(root, a, globals().get('workpath', root / 'build/notice-tests'))
+work = Path(workpath)
+a.binaries, removed_binaries = filter_windows_runtime(a.binaries)
+a.datas, removed_data = filter_windows_runtime(a.datas)
+notices = collect_notice_datas(root, a, workpath)
+runtime_work = work / 'windows-runtime'
+prepare_windows_numpy(a, runtime_work, notices)
+metadata = runtime_work / 'windows-runtime.json'
+metadata.write_text(json.dumps({
+    'windows_runtime': WINDOWS_RUNTIME,
+    'numpy_runtime_transformation': numpy_transformation(),
+    'removed_runtime_files': dict(sorted((removed_binaries | removed_data).items())),
+}, indent=2) + '\n', encoding='utf-8')
+a.datas += notices + [('windows-runtime.json', str(metadata), 'DATA')]
 pyz = PYZ(a.pure)
 exe = EXE(
     pyz, a.scripts, [], exclude_binaries=True, name=name,

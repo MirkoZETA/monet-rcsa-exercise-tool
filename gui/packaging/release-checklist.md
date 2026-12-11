@@ -11,6 +11,15 @@ The [native build guide](README.md) describes the workflow and the files it prod
   texts, source, patches, and build configuration. Verify exact Qt wheel provenance
   and identify Linux distribution packages, Windows runtime libraries, and macOS
   frameworks using the evidence for each target.
+- For Windows, confirm that the final package contains neither the Microsoft
+  runtime DLLs nor the Microsoft prerequisite installer. Retain the NumPy import transformation, the
+  original and modified hashes, and the original source and notices. Verify the
+  MONet GUI installer on Windows 10 and 11 with missing, outdated and sufficient runtime
+  versions. Check consent, the direct Microsoft download and validated
+  signature, Microsoft's interactive license and UAC prompts, and GUI startup
+  under the original user account. Record these desktop checks separately from
+  automated startup. Verify per-user shortcuts, compatible library replacement,
+  and that upgrading or uninstalling preserves settings, results and exports.
 - Verify compatible library replacement on each applicable bundle layout using the
   [rebuild and replacement guide](rebuild-and-replace.md). Where replacement in
   place is unavailable, verify the applicable rebuild, relink, and installation

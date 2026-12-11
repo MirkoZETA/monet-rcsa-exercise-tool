@@ -8,11 +8,23 @@ them through Network inspection and eleven scientific plots.
 
 Choose the package for your platform and architecture. Packages are available
 for Windows x86_64, Linux x86_64, macOS Apple Silicon arm64 and macOS Intel
-x86_64. Extract Windows/Linux packages and keep
-the application folder, executable and `_internal` directory together. On macOS
-keep the complete `.app` bundle. The Linux package targets Ubuntu 24.04 x86_64.
-Compatibility with other distributions depends on their system libraries. See
-the [packaging guide](packaging/README.md).
+x86_64. On Linux, extract the package and keep the executable and `_internal`
+together. On macOS, keep the complete `.app` bundle. The Linux package targets
+Ubuntu 24.04 x86_64. Compatibility with other distributions depends on their
+system libraries. See the [packaging guide](packaging/README.md).
+
+On Windows 10 version 1809 or later or Windows 11 x86_64, run
+`MONet-GUI-0.1.1-windows-x86_64-Setup.exe`. If Microsoft Visual C++
+Redistributable x64 version 14.52.37025.0 or later is needed, Setup asks before
+downloading it directly from Microsoft. Follow Microsoft's interactive setup
+and any administrator prompt. If a restart is required, restart Windows and
+run MONet GUI Setup again. For offline installation, install the Microsoft
+prerequisite first using a copy obtained from Microsoft's download site.
+[Microsoft x64 Redistributable](https://aka.ms/vc14/vc_redist.x64.exe)
+
+Open **MONet GUI** from the Start menu or the optional desktop shortcut.
+Use Windows Settings to uninstall MONet GUI. Settings, saved simulations and
+exported files stay in their existing locations.
 
 Install and start Docker Desktop using Linux containers on Windows/macOS, or a
 Linux Docker Engine accessible through the current user's Docker CLI/socket.
