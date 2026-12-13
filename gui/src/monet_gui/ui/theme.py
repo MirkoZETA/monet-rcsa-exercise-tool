@@ -41,24 +41,31 @@ def information_icon():
 
 
 class SelectionComboBox(QComboBox):
-    """Commit a popup item click if Qt's opening-release guard suppressed it."""
+    """Open on a completed click so the popup receives only later clicks."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.view().clicked.connect(self._commit_popup_click)
+        self._opening_click = False
 
-    def _commit_popup_click(self, index):
-        # Qt normally consumes the release itself. A click delivered by the
-        # view has its own press, so it cannot be the release that opened it.
-        selectable = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
-        if not self.view().isVisible() or index.flags() & selectable != selectable:
+    def mousePressEvent(self, event):
+        if (event.button() == Qt.MouseButton.LeftButton
+                and not self.isEditable() and not self.view().isVisible()
+                and self.rect().contains(event.position().toPoint())):
+            self._opening_click = True
+            event.accept()
             return
-        self.hidePopup()
-        self.setCurrentIndex(index.row())
-        row, label = self.currentIndex(), self.currentText()
-        if row >= 0:
-            self.activated.emit(row)
-            self.textActivated.emit(label)
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() != Qt.MouseButton.LeftButton or not self._opening_click:
+            super().mouseReleaseEvent(event)
+            return
+        self._opening_click = False
+        event.accept()
+        if self.rect().contains(event.position().toPoint()):
+            # Bypass Qt's press-to-open timer. The popup handles selection,
+            # dismissal, and activation signals through the standard widget.
+            self.showPopup()
 
 
 def apply_light_theme(app: QApplication) -> None:

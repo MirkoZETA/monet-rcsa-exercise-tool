@@ -30,7 +30,7 @@ command with `QT_QPA_PLATFORMTHEME=generic`, for example
 
 ## Build desktop packages
 
-These recipes build GUI v0.1.2 with the v0.3.1 bootstrap contract, its schema,
+These recipes build GUI v0.1.3 with the v0.3.1 bootstrap contract, its schema,
 PyQt6 and Matplotlib. Use a complete source tree and run the commands from its
 root. Docker is required to run simulations and retrieve uncached topology data.
 
@@ -49,7 +49,7 @@ The first command creates or reuses `.venv-windows-build`, installs the
 hash-locked Windows requirements, verifies the environment and builds the
 internal PyInstaller bundle at `dist\MONet-GUI`. The second obtains and
 verifies the pinned Inno Setup compiler and creates the single
-`MONet-GUI-0.1.2-windows-x86_64-Setup.exe`. Keep the onedir bundle for
+`MONet-GUI-0.1.3-windows-x86_64-Setup.exe`. Keep the onedir bundle for
 inspection and retain the reported compiler, installer recipe, notice and
 binary SHA-256 values with the build revision. The installer uses Inno Setup
 6.7.4 and RemObjects Pascal Script. The installed `windows-installer-notices.txt`
@@ -117,7 +117,7 @@ python3.12 gui/packaging/build_macos.py --arch arm64 --output /tmp/monet-arm64
 Intel uses `--arch x86_64` and a separate output directory. Each architecture uses
 its own existing wheel/hash lock, including build-only macholib. Keep the complete
 `.app`; the collector's native `ditto` archive preserves links and permissions.
-The spec derives the bundle version from `gui/pyproject.toml`. Confirm `0.1.2` in
+The spec derives the bundle version from `gui/pyproject.toml`. Confirm `0.1.3` in
 the bundle's Info.plist. The build uses ad-hoc signing. Gatekeeper can restrict
 unnotarized apps. Check Docker CLI discovery from Finder and verify interactive
 Docker Desktop use on the intended macOS version.
@@ -142,7 +142,7 @@ macOS architecture/development signature. Its manifest records source commit,
 platform, Python/dependencies, backend/image and archive SHA-256, with separate
 build, frozen-startup, Docker and end-to-end statuses. The collector reads the
 GUI version from `gui/pyproject.toml`. Packages use
-`MONet-GUI-0.1.2-<platform>-<arch>` with `-Setup.exe` on Windows, `.zip`
+`MONet-GUI-0.1.3-<platform>-<arch>` with `-Setup.exe` on Windows, `.zip`
 on macOS and `.tar.gz` on Linux. Each package includes the `legal/` notice
 inventory and retained original texts and has a companion manifest and
 SHA-256 record.

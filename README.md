@@ -30,7 +30,7 @@ macOS and Ubuntu. See the [GUI guide](gui/README.md) for platform requirements.
 
 1. Install and start Docker. On Windows and Mac, open Docker Desktop.
 2. Download the package for your computer from the
-   [MONet GUI v0.1.2 release](https://github.com/MirkoZETA/monet-rcsa-exercise-tool/releases/tag/gui-v0.1.2).
+   [MONet GUI download instructions](gui/README.md#quick-start).
    On Windows, run Setup. On Mac or Ubuntu, extract the package and open the app.
 3. When startup checks finish, choose **+ New Simulation** and **Run Simulation**
    with the default settings. Expand **Active Simulations** if it is collapsed.
