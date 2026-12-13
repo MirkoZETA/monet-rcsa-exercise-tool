@@ -1,12 +1,15 @@
 """Topology and reported simulation metrics, selected by stable topology IDs."""
 
 from collections.abc import Mapping
+from html import escape
+import re
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPixmap
+from PyQt6.QtCore import QEvent, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QFont, QIcon, QPixmap, QTextCharFormat, QTextCursor
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QHeaderView, QLabel, QPlainTextEdit, QSizePolicy, QTableWidget,
-    QTableWidgetItem, QToolButton, QVBoxLayout, QWidget,
+    QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QScrollArea,
+    QSizePolicy, QStyledItemDelegate, QTableWidget, QTableWidgetItem, QTextEdit, QToolButton,
+    QVBoxLayout, QWidget,
 )
 
 from monet_gui.application.network_results import LINK_METRICS, NODE_METRICS, NetworkResults
@@ -17,12 +20,108 @@ from monet_gui.application.topology import Topology
 from monet_gui.ui.scientific_palette import ZERO_SPREAD_NOTE
 
 
+DIFFERENCE_HELP = ("For numbers, subtract Baseline from Target at the displayed report period. A positive value means "
+                   "the target is higher. Differences between percentages use percentage points (pp).")
+SPREAD_HELP = ("Maximum minus minimum at the displayed report period across compatible simulations. "
+               "Spread needs at least two valid values. Missing values are excluded. "
+               "For percentages the spread is in percentage points (pp).")
+PERIOD_HELP = "The latest positive report period shared by the included simulations."
+_METRIC_HELP = {
+    "utilization_pct": ("Percentage of all spectrum slots on this directional link that are occupied. "
+                        "A fiber with more slots contributes more to this percentage."),
+    "average_utilization_pct": ("Arithmetic mean of the individual fiber utilization percentages on "
+                                "this directional link. Each fiber has equal weight, including idle "
+                                "fibers. This averages across fibers within the report period."),
+    "num_active_fibers": ("Number of fibers on this directional link with at least one occupied "
+                          "spectrum slot. A powered but empty fiber is not counted."),
+    "trx_count": ("Reported transceivers at this node. Each provisioned working or backup lightpath "
+                  "counts one transceiver at each of its endpoints."),
+    "wss_count": ("Reported wavelength-selective switches (WSS), which direct optical channels. "
+                  "The simulator counts one at each endpoint of every active directional fiber."),
+    "mux_demux_count": ("Reported multiplexers and demultiplexers, which combine and separate "
+                        "optical channels. The simulator counts one unit at each endpoint of "
+                        "every active directional fiber."),
+}
+_STATUS_HELP = {
+    "node": "Reported simulated operating state of the node, such as Powered or Shutdown.",
+    "link": ("Reported state of this directional link. Powered means its fibers are powered, "
+             "Affected means powered and non-powered fibers are mixed, and Shutdown means "
+             "none are powered."),
+}
+_METRIC_TITLES = {metric.field: metric.title for metric in MAP_METRICS}
+_METRIC_TITLES["operational_state"] = "Operational status"
+_TOPOLOGY_HELP = {
+    "Node ID": "Identifier of this site within the topology. Use it to distinguish sites with similar names.",
+    "Latitude": "Location north or south of the equator, in degrees.",
+    "Longitude": "Location east or west of the prime meridian, in degrees.",
+    "Connected directional links": "Incoming and outgoing link records. Reverse and parallel directions count separately.",
+    "Link ID": "Identifier of one directional link record, independent of its reverse or parallel links.",
+    "Reported length": "Length in kilometers recorded in the topology for this directional link.",
+    "Fiber inventory": "Configured number of fibers of each type in the topology. The simulation reports active fibers separately.",
+    "Endpoint group": "Link records between the same two sites, including reverse and parallel records.",
+    "Group directional link IDs": "Identifiers of all the directional link records in this endpoint group.",
+}
+
+
+def educational_tooltip(*paragraphs):
+    return "<qt>" + "<br><br>".join(escape(text).replace("\n", "<br>")
+                                  for text in paragraphs if text) + "</qt>"
+
+
+def metric_presentation(kind, field, contract=None):
+    """Resolve labels by semantic ID and supplement the built-in explanation."""
+    title = _METRIC_TITLES[field]
+    explanation = _STATUS_HELP[kind] if field == "operational_state" else _METRIC_HELP[field]
+    if contract is not None:
+        output = next((out for out in contract.outputs if out["id"] == kind + "s"), {})
+        definition = next((f for f in output.get("mapping", {}).get("fields", ()) if f["id"] == field), None)
+        expected_type = ("string" if field == "operational_state" else
+                         "decimal" if field.endswith("_pct") else "integer")
+        expected_unit = "%" if field.endswith("_pct") else ""
+        if definition and (definition["type"], definition["unit"]) == (expected_type, expected_unit):
+            description = " ".join(definition["description"].split())
+            short = re.sub(r"^(?:backend \S+ )?reported\s+", "", description, flags=re.IGNORECASE)
+            generic = {field, definition["column"], title}
+            generic = {re.sub(r"[^a-z0-9]", "", text.lower()) for text in generic}
+            if short and re.sub(r"[^a-z0-9]", "", short.lower()) not in generic:
+                explanation += "\nContract note: " + description
+    return title, explanation
+
+
+def _set_property_rows(editor, rows):
+    """Show selectable label–value rows with tooltips on known properties."""
+    editor.clear()
+    cursor = editor.textCursor()
+    value_format = QTextCharFormat()
+    for row, (label, value) in enumerate(rows):
+        if row:
+            cursor.insertBlock()
+        if label:
+            label_format = QTextCharFormat()
+            label_format.setFontWeight(QFont.Weight.DemiBold)
+            label_format.setForeground(QColor("#1d3145"))
+            if label in _TOPOLOGY_HELP:
+                label_format.setToolTip(_TOPOLOGY_HELP[label])
+            cursor.insertText(label + ": ", label_format)
+        cursor.insertText(value, value_format)
+    cursor.movePosition(QTextCursor.MoveOperation.Start)
+    editor.setTextCursor(cursor)
+
+
 def _attribute_text(value):
     if isinstance(value, Mapping):
         return ", ".join(f"{key}: {_attribute_text(item)}" for key, item in value.items())
     if isinstance(value, tuple):
         return ", ".join(_attribute_text(item) for item in value)
     return str(value)
+
+
+class _MetricNameDelegate(QStyledItemDelegate):
+    def initStyleOption(self, option, index):
+        super().initStyleOption(option, index)
+        # The wrapping cell label draws the text. Keep the underlying item
+        # available for navigation, selection and tooltips.
+        option.text = ""
 
 
 class TopologyInspector(QWidget):
@@ -38,28 +137,68 @@ class TopologyInspector(QWidget):
         self._runs = ()
         self._multi_metric = MAP_METRICS[0]
         self.selected_period = None
-        self.setMinimumWidth(120)
+        self.setObjectName("networkInspector")
+        self.setStyleSheet("""
+            QWidget#networkInspector { background: #ffffff; border-left: 1px solid #dce4eb; }
+            QLabel#inspectorTitle { color: #1d3145; font-weight: 700; }
+            QLabel#inspectorSelection { color: #1d3145; font-weight: 600; }
+            QLabel#inspectorPeriod { color: #526579; }
+            QLabel#inspectorSpread {
+                background: #f0f5fa; color: #263b50; border: 1px solid #dce4eb;
+                border-radius: 4px; padding: 4px;
+            }
+            QTextEdit#topologyProperties, QTableWidget#inspectorMetrics {
+                background: #ffffff; border: 1px solid #dce4eb; border-radius: 4px;
+            }
+            QTableWidget#inspectorMetrics { selection-background-color: #dcebf5; selection-color: #1d3145; }
+            QToolButton#minimizeInspector, QToolButton#topologyDetails {
+                background: #f8fafc; color: #285f88; border: 1px solid #b9c7d2;
+                border-radius: 4px; padding: 3px 6px;
+            }
+            QToolButton#minimizeInspector:hover, QToolButton#topologyDetails:hover { background: #eaf2f8; }
+            QToolButton#minimizeInspector:focus, QToolButton#topologyDetails:focus { border-color: #3977a4; }
+        """)
         layout = QVBoxLayout(self)
-        title = QLabel("Network Inspector", self)
-        layout.addWidget(title)
-        self.minimize_button = QToolButton(self)
-        self.minimize_button.setText("↘ Minimize Inspector")
+        heading = QWidget(self)
+        heading_layout = QHBoxLayout(heading)
+        heading_layout.setContentsMargins(0, 0, 0, 0)
+        title = QLabel("Network Inspector", heading)
+        title.setObjectName("inspectorTitle")
+        heading_layout.addWidget(title, 1)
+        self.minimize_button = QToolButton(heading)
+        self.minimize_button.setObjectName("minimizeInspector")
+        self.minimize_button.setText("Minimize Inspector")
         self.minimize_button.setToolTip("Return to the floating Inspector control.")
         self.minimize_button.clicked.connect(self.minimize_requested)
-        layout.addWidget(self.minimize_button)
+        heading_layout.addWidget(self.minimize_button)
+        layout.addWidget(heading)
+        self.content_scroll = QScrollArea(self)
+        self.content_scroll.setWidgetResizable(True)
+        self.content_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.content_scroll.setMinimumHeight(self.fontMetrics().lineSpacing())
+        content = QWidget()
+        self.content_layout = QVBoxLayout(content)
+        self.content_layout.setContentsMargins(0, 0, 0, 0)
+        self.content_scroll.setWidget(content)
+        layout.addWidget(self.content_scroll, 1)
+        layout = self.content_layout
         self.selection_header = QLabel(self)
+        self.selection_header.setObjectName("inspectorSelection")
         self.selection_header.setTextFormat(Qt.TextFormat.PlainText)
         self.selection_header.setWordWrap(True)
         self.selection_header.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self.selection_header)
         self.details_button = QToolButton(self)
-        self.details_button.setText("Topology Details")
+        self.details_button.setObjectName("topologyDetails")
+        self.details_button.setText("Topology properties")
         self.details_button.setCheckable(True)
         self.details_button.setChecked(True)
         self.details_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         layout.addWidget(self.details_button)
-        self.details = QPlainTextEdit(self)
+        self.details = QTextEdit(self)
+        self.details.setObjectName("topologyProperties")
         self.details.setReadOnly(True)
+        self.details.document().setDocumentMargin(8)
         self.details.setAccessibleName("Selected topology information")
         layout.addWidget(self.details)
         self.details_button.toggled.connect(self._toggle_details)
@@ -69,20 +208,28 @@ class TopologyInspector(QWidget):
         self.metric_message.setWordWrap(True)
         layout.addWidget(self.metric_message)
         self.period_label = QLabel(self)
+        self.period_label.setObjectName("inspectorPeriod")
+        self.period_label.setToolTip(PERIOD_HELP)
         self.period_label.setWordWrap(True)
         layout.addWidget(self.period_label)
         self.spread_summary = QLabel(self)
+        self.spread_summary.setObjectName("inspectorSpread")
         self.spread_summary.setTextFormat(Qt.TextFormat.PlainText)
         self.spread_summary.setWordWrap(True)
         self.spread_summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(self.spread_summary)
         self.metric_table = QTableWidget(self)
+        self.metric_table.setObjectName("inspectorMetrics")
+        self.metric_table.setAlternatingRowColors(True)
+        self.metric_table.setItemDelegateForColumn(0, _MetricNameDelegate(self.metric_table))
         self.metric_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.metric_table.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.metric_table.setWordWrap(True)
         self.metric_table.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.metric_table.verticalHeader().hide()
         self.metric_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        self.metric_table.horizontalHeader().sectionResized.connect(self._resize_metric_rows)
+        self.content_scroll.viewport().installEventFilter(self)
         layout.addWidget(self.metric_table, 1)
         # Keep captions compact. The table/details consume available space;
         # when both are hidden, the trailing spacer absorbs it instead.
@@ -93,6 +240,14 @@ class TopologyInspector(QWidget):
             label.setSizePolicy(policy)
         layout.addStretch()
         self.show_selection(None)
+
+    def eventFilter(self, watched, event):
+        if watched is self.content_scroll.viewport() and event.type() == QEvent.Type.Resize:
+            # On short screens, make room for the whole table frame after
+            # scrolling down. Its own scrollbars keep headers with the values.
+            self.metric_table.setMaximumHeight(max(self.metric_table.minimumSizeHint().height(),
+                                                    event.size().height()))
+        return super().eventFilter(watched, event)
 
     def set_topology(self, topology: Topology | None):
         """Rebind topology Details; NetworkPanel supplies the mode's provider."""
@@ -128,61 +283,53 @@ class TopologyInspector(QWidget):
         self.details_button.setVisible(selection is not None and self._mode != "topology")
         full_details = self._mode == "topology" or selection is None
         self.details.setVisible(full_details or self.details_button.isChecked())
-        self.layout().setStretchFactor(self.details, 1 if full_details else 0)
+        self.content_layout.setStretchFactor(self.details, 1 if full_details else 0)
         if selection is None:
             self.selection_header.clear()
-            text = "Select a node or link to inspect its topology information."
+            rows = [("", "Select a node or link to inspect its topology information.")]
         elif selection[0] == "node":
             node = self.topology.nodes[selection[1]]
-            self.selection_header.setText(f"{node.label} — Node ID: {node.id}\n"
-                                          f"Latitude: {node.latitude} · Longitude: {node.longitude}")
+            self.selection_header.setText(f"{node.label} — Node ID: {node.id}")
             connected = sum(node.id in (link.source_id, link.destination_id)
                             for link in self.topology.links.values())
-            lines = [node.label, f"Node ID: {node.id}",
-                     f"Latitude: {node.latitude}", f"Longitude: {node.longitude}",
-                     f"Connected directional links: {connected}"]
+            rows = [("", node.label), ("Node ID", str(node.id)),
+                    ("Latitude", str(node.latitude)), ("Longitude", str(node.longitude)),
+                    ("Connected directional links", str(connected))]
             for key, value in node.attributes.items():
                 if key not in ("id", "label", "latitude", "longitude"):
-                    lines.append(f"{key}: {_attribute_text(value)}")
-            text = "\n".join(lines)
+                    rows.append((key, _attribute_text(value)))
         elif selection[0] == "link":
             link = self.topology.links[selection[1]]
             connection = next(group for group in self.topology.physical_connections
                               if link.id in group.directed_link_ids)
             direction = f"{self._node_name(link.source_id)} → {self._node_name(link.destination_id)}"
-            self.selection_header.setText(f"Directed link ID: {link.id}\n{direction}\n"
-                                          f"Reported length: {link.length_km} km")
-            lines = [f"Link ID: {link.id}", direction, f"Reported length: {link.length_km} km"]
+            self.selection_header.setText(f"Directed link ID: {link.id}\n{direction}")
+            rows = [("Link ID", str(link.id)), ("", direction),
+                    ("Reported length", f"{link.length_km} km")]
             for key, value in link.attributes.items():
                 if key not in ("id", "src", "dst", "length"):
-                    lines.append(f"{key}: {_attribute_text(value)}")
-            lines.extend(["", f"Endpoint group: {connection.node_ids}",
-                          "Group directional link IDs: " + ", ".join(map(str, connection.directed_link_ids)),
-                          "An endpoint group does not necessarily represent one physical cable."])
-            text = "\n".join(lines)
+                    rows.append(("Fiber inventory" if key == "fibers" else key, _attribute_text(value)))
+            rows.extend([("", ""), ("Endpoint group", " — ".join(map(self._node_name, connection.node_ids))),
+                         ("Group directional link IDs", ", ".join(map(str, connection.directed_link_ids))),
+                         ("", "An endpoint group does not necessarily represent one physical cable.")])
         else:
             connection = next(connection for connection in self.topology.physical_connections
                               if connection.node_ids == selection[1])
             self.selection_header.setText(
-                "Endpoint group: " + " — ".join(self._node_name(node_id) for node_id in connection.node_ids)
-                + "\nDirectional link IDs: " + ", ".join(str(link_id) for link_id in connection.directed_link_ids)
-                + "\nLengths (km): " + "; ".join(
-                    f"{link_id}: {self.topology.links[link_id].length_km}"
-                    for link_id in connection.directed_link_ids)
+                "Endpoint group\n" + " — ".join(map(self._node_name, connection.node_ids))
             )
-            lines = ["Endpoint group", *(self._node_name(node_id) for node_id in connection.node_ids),
-                     "", "Directional records are listed separately.",
-                     "An endpoint group does not necessarily represent one physical cable."]
+            rows = [("Endpoint group", " — ".join(map(self._node_name, connection.node_ids))),
+                    ("", "Directional records are listed separately."),
+                    ("", "An endpoint group does not necessarily represent one physical cable.")]
             for link_id in connection.directed_link_ids:
                 link = self.topology.links[link_id]
-                lines.extend(["", f"Link ID: {link.id}",
-                              f"{self._node_name(link.source_id)} → {self._node_name(link.destination_id)}",
-                              f"Reported length: {link.length_km} km"])
+                rows.extend([("", ""), ("Link ID", str(link.id)),
+                             ("", f"{self._node_name(link.source_id)} → {self._node_name(link.destination_id)}"),
+                             ("Reported length", f"{link.length_km} km")])
                 for key, value in link.attributes.items():
                     if key not in ("id", "src", "dst", "length"):
-                        lines.append(f"{key}: {_attribute_text(value)}")
-            text = "\n".join(lines)
-        self.details.setPlainText(text)
+                        rows.append(("Fiber inventory" if key == "fibers" else key, _attribute_text(value)))
+        _set_property_rows(self.details, rows)
 
         self._render_metrics()
 
@@ -200,6 +347,9 @@ class TopologyInspector(QWidget):
             return
         if self._mode == "multi":
             self.spread_summary.setText(f"{self._multi_metric.title} — Spread unavailable.")
+            _, explanation = metric_presentation(self._multi_metric.element, self._multi_metric.field,
+                                                 self.results.contract)
+            self.spread_summary.setToolTip(educational_tooltip(explanation, SPREAD_HELP))
             self.spread_summary.show()
         self.metric_message.show()
         if not self._runs:
@@ -220,8 +370,11 @@ class TopologyInspector(QWidget):
         if self._mode == "multi":
             self._render_spread_summary(result)
         kind, identifier = self._selection
+        metric_kind = "node" if kind == "node" else "link"
+        presentations = {field: metric_presentation(metric_kind, field, self.results.contract)
+                         for field in (NODE_METRICS if kind == "node" else LINK_METRICS)}
         if kind == "node":
-            rows = [(identifier, metric, metric) for metric in NODE_METRICS]
+            rows = [(identifier, metric, "") for metric in NODE_METRICS]
         else:
             link_ids = ((identifier,) if kind == "link" else
                         next(group.directed_link_ids for group in self.topology.physical_connections
@@ -231,8 +384,7 @@ class TopologyInspector(QWidget):
                 link = self.topology.links[link_id]
                 direction = f"Link {link_id}: {link.source_id} → {link.destination_id}"
                 for metric in LINK_METRICS:
-                    unit = " (%)" if metric.endswith("_pct") else ""
-                    rows.append((link_id, metric, f"{direction}\n{metric}{unit}"))
+                    rows.append((link_id, metric, direction))
         self.metric_table.setRowCount(len(rows))
         comparing = self._mode == "compare"
         self.metric_table.setColumnCount(1 + len(result.runs) + int(comparing))
@@ -244,28 +396,29 @@ class TopologyInspector(QWidget):
             header.setToolTip(f"Run ID: {run.run_id}\n{run.directory}")
             if self.active_runs:
                 color = QColor(self.active_runs.appearance(run).color)
-                header.setBackground(color)
-                header.setForeground(QColor("black" if color.lightness() > 128 else "white"))
                 swatch = QPixmap(12, 12)
                 swatch.fill(color)
                 header.setIcon(QIcon(swatch))
             self.metric_table.setHorizontalHeaderItem(column, header)
-            self.metric_table.setColumnWidth(column, 120)
+            self.metric_table.setColumnWidth(column, 108)
             records = data.nodes if kind == "node" else data.links
-            for row_number, (record_id, metric, label) in enumerate(rows):
+            for row_number, (record_id, metric, _) in enumerate(rows):
                 record = records.get((result.period, record_id))
-                value = data.raw_cell("nodes" if kind == "node" else "links", result.period, record_id, metric) if record is not None else "Missing record"
+                value = (data.raw_cell(metric_kind + "s", result.period, record_id, metric)
+                         if record is not None else "Missing record")
                 item = QTableWidgetItem(value if value != "" else "(empty cell)")
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-                item.setToolTip(f"{metric}: {value!r}" if record is not None else
-                                f"No {kind} record for ID {record_id} at period {result.period}.")
+                title, explanation = presentations[metric]
+                cell = (f"{title}: {item.text()}" if record is not None else
+                        f"No {metric_kind} record for ID {record_id} at period {result.period}.")
+                item.setToolTip(educational_tooltip(cell, explanation))
                 self.metric_table.setItem(row_number, column, item)
         if comparing:
             column = 1 + len(result.runs)
             header = QTableWidgetItem("Δ\nTarget − Baseline")
-            header.setToolTip("Δ = Target − Baseline. Percentage differences are in percentage points (pp).")
+            header.setToolTip(DIFFERENCE_HELP + " Operational states are compared for equality.")
             self.metric_table.setHorizontalHeaderItem(column, header)
-            self.metric_table.setColumnWidth(column, 150)
+            self.metric_table.setColumnWidth(column, 132)
             baseline, target = (data.nodes if kind == "node" else data.links for _, data in result.runs)
             for row_number, (record_id, metric, _) in enumerate(rows):
                 base = baseline.get((result.period, record_id))
@@ -274,30 +427,35 @@ class TopologyInspector(QWidget):
                                        other[metric] if other is not None else None)
                 item = QTableWidgetItem(text)
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
-                item.setToolTip(text)
+                item.setToolTip(educational_tooltip(text, "Compares the two reported states for equality."
+                                                    if metric == "operational_state" else DIFFERENCE_HELP))
                 self.metric_table.setItem(row_number, column, item)
-        for row_number, (_, _, label) in enumerate(rows):
+        for row_number, (_, metric, direction) in enumerate(rows):
+            title, explanation = presentations[metric]
+            label = f"{direction}\n{title}" if direction else title
+            tip = educational_tooltip(label, explanation)
             item = QTableWidgetItem(label)
-            item.setToolTip(label)
+            item.setToolTip(tip)
             item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
             self.metric_table.setItem(row_number, 0, item)
-            if kind != "node":
-                # Some native table delegates elide text after a newline. Use a
-                # plain label so both the direction and metric are always shown.
-                caption = QLabel(label, self.metric_table)
-                caption.setTextFormat(Qt.TextFormat.PlainText)
-                caption.setWordWrap(True)
-                caption.setMargin(3)
-                caption.setToolTip(label)
-                self.metric_table.setCellWidget(row_number, 0, caption)
-        self.metric_table.setColumnWidth(0, 160 if kind == "node" else 200)
+            # Native delegates may elide a second line or a long field name.
+            caption = QLabel(label if kind == "connection" else title, self.metric_table)
+            caption.setTextFormat(Qt.TextFormat.PlainText)
+            caption.setWordWrap(True)
+            caption.setMargin(4)
+            caption.setToolTip(tip)
+            caption.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            self.metric_table.setCellWidget(row_number, 0, caption)
+        self.metric_table.setColumnWidth(0, 196)
         self.metric_table.show()
-        self.metric_table.resizeRowsToContents()
-        if kind != "node":
-            for row_number in range(len(rows)):
-                caption = self.metric_table.cellWidget(row_number, 0)
-                self.metric_table.setRowHeight(row_number, max(
-                    self.metric_table.rowHeight(row_number), caption.heightForWidth(200)))
+        self._resize_metric_rows(0, 0, self.metric_table.columnWidth(0))
+
+    def _resize_metric_rows(self, section, _old_width, width):
+        if section == 0:
+            for row in range(self.metric_table.rowCount()):
+                caption = self.metric_table.cellWidget(row, 0)
+                if caption is not None:
+                    self.metric_table.setRowHeight(row, caption.heightForWidth(max(1, width - 2)) + 2)
 
     def _render_spread_summary(self, result):
         metric = self._multi_metric

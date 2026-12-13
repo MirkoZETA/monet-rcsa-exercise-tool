@@ -1,7 +1,9 @@
 # MONet GUI binary release checklist
 
-Use this checklist to review the evidence for the exact bundles being distributed.
-The [native build guide](README.md) describes the workflow and the files it produces.
+This checklist is for maintainers and distributors preparing a binary release.
+Use it before distributing a bundle to check its platform behavior, build
+evidence, notices and corresponding source. The [native build guide](README.md)
+describes the workflow and the files it produces.
 
 - Validate `report-sha256.json` for each target. Record the source commit, working
   tree status, dependency locks, build tools, runtime and compile-time Qt versions,

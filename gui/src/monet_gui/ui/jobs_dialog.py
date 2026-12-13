@@ -3,6 +3,7 @@ from PyQt6.QtCore import Qt, QTimer, QSignalBlocker
 from PyQt6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHeaderView,
                              QLabel, QPlainTextEdit, QTableWidget,
                              QTableWidgetItem, QVBoxLayout)
+from monet_gui.ui.theme import resize_for_screen
 
 
 class JobsDialog(QDialog):
@@ -10,7 +11,6 @@ class JobsDialog(QDialog):
         super().__init__(parent)
         self.manager = manager
         self.setWindowTitle('Simulation Jobs')
-        self.resize(900, 550)
         layout = QVBoxLayout(self)
         self.table = QTableWidget(0, 6, self)
         self.table.setHorizontalHeaderLabels(['Job','Configuration','Status','Phase','Started','Completed'])
@@ -30,6 +30,7 @@ class JobsDialog(QDialog):
         close.rejected.connect(self.reject)
         for widget in (self.table,self.result_label,self.log_view,close):
             layout.addWidget(widget)
+        resize_for_screen(self, 900, 550)
         self._refresh_timer = QTimer(self)
         self._refresh_timer.setSingleShot(True)
         self._refresh_timer.timeout.connect(self.refresh)

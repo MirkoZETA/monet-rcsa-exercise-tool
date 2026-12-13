@@ -18,6 +18,7 @@ from monet_gui.application.network_metrics import (
     metric_differences, metric_spreads, normalize_metric,
 )
 from monet_gui.ui.topology_load_worker import TopologyLoadWorker
+from monet_gui.ui.theme import SelectionComboBox
 from monet_gui.application.topology_resources import TopologyPending
 from monet_gui.application.topology import TopologyError
 from monet_gui.application.topology_resolver import TopologyResolver
@@ -28,7 +29,9 @@ from monet_gui.ui.scientific_palette import (
 from monet_gui.ui.floating_inspector import FloatingInspector
 from monet_gui.ui.floating_legend import FloatingLegend
 from monet_gui.ui.network_view import NetworkView
-from monet_gui.ui.topology_inspector import TopologyInspector
+from monet_gui.ui.topology_inspector import (
+    DIFFERENCE_HELP, PERIOD_HELP, SPREAD_HELP, TopologyInspector, educational_tooltip, metric_presentation,
+)
 
 
 @dataclass(frozen=True)
@@ -41,22 +44,26 @@ class NetworkModeState:
 
 def _eye_icon(visible: bool) -> QIcon:
     """A small platform-independent open/closed eye for the label control."""
-    pixmap = QPixmap(24, 24)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(QPen(QColor("#285f88" if visible else "#586b7b"), 1.8))
     eye = QPainterPath()
     eye.moveTo(2.5, 12)
     eye.cubicTo(7, 5, 17, 5, 21.5, 12)
     eye.cubicTo(17, 19, 7, 19, 2.5, 12)
-    painter.drawPath(eye)
-    painter.drawEllipse(10, 10, 4, 4)
-    if not visible:
-        painter.setPen(QPen(QColor("#586b7b"), 2.2))
-        painter.drawLine(4, 20, 20, 4)
-    painter.end()
-    return QIcon(pixmap)
+    icon = QIcon()
+    for scale in (1, 2):
+        pixmap = QPixmap(24 * scale, 24 * scale)
+        pixmap.setDevicePixelRatio(scale)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(QColor("#285f88" if visible else "#586b7b"), 1.8))
+        painter.drawPath(eye)
+        painter.drawEllipse(10, 10, 4, 4)
+        if not visible:
+            painter.setPen(QPen(QColor("#586b7b"), 2.2))
+            painter.drawLine(4, 20, 20, 4)
+        painter.end()
+        icon.addPixmap(pixmap)
+    return icon
 
 
 class NetworkPanel(QWidget):
@@ -157,8 +164,7 @@ class NetworkPanel(QWidget):
         single_layout.addWidget(QLabel("Run", self.single_controls))
         single_layout.addWidget(self.single_selector)
         self.metric_selector = self._selector("Network metric", self.single_controls)
-        for metric in MAP_METRICS:
-            self.metric_selector.addItem(metric.title, metric.field)
+        self._add_metric_choices(self.metric_selector, contract)
         single_layout.addWidget(QLabel("Metric", self.single_controls))
         single_layout.addWidget(self.metric_selector)
         self._add_palette_selector("single", single_layout, self.single_controls)
@@ -174,8 +180,7 @@ class NetworkPanel(QWidget):
             compare_layout.addWidget(selector)
         self.compare_controls.setToolTip("Comparison order: Target minus Baseline.")
         self.compare_metric_selector = self._selector("Compare network metric", self.compare_controls)
-        for metric in MAP_METRICS:
-            self.compare_metric_selector.addItem(metric.title, metric.field)
+        self._add_metric_choices(self.compare_metric_selector, contract, DIFFERENCE_HELP)
         compare_layout.addWidget(QLabel("Metric", self.compare_controls))
         compare_layout.addWidget(self.compare_metric_selector)
         toolbar_layout.addWidget(self.compare_controls)
@@ -190,8 +195,7 @@ class NetworkPanel(QWidget):
         multi_layout.addWidget(QLabel("Topology", self.multi_controls))
         multi_layout.addWidget(self.multi_topology_selector)
         self.multi_metric_selector = self._selector("Multi-Run network metric", self.multi_controls)
-        for metric in MAP_METRICS:
-            self.multi_metric_selector.addItem(metric.title, metric.field)
+        self._add_metric_choices(self.multi_metric_selector, contract, SPREAD_HELP)
         multi_layout.addWidget(QLabel("Metric", self.multi_controls))
         multi_layout.addWidget(self.multi_metric_selector)
         self._add_palette_selector("multi", multi_layout, self.multi_controls)
@@ -216,8 +220,7 @@ class NetworkPanel(QWidget):
         self.show_labels_button.setObjectName("showLabelsButton")
         self.show_labels_button.setCheckable(True)
         self.show_labels_button.setChecked(True)
-        self.show_labels_button.setIconSize(QSize(20, 20))
-        self.show_labels_button.setFixedWidth(36)
+        self.show_labels_button.setIconSize(QSize(22, 22))
         self.show_labels_button.toggled.connect(self._set_labels_visible)
         self._set_labels_visible(True)
         self.show_labels_checkbox = self.show_labels_button
@@ -314,8 +317,6 @@ class NetworkPanel(QWidget):
     def showEvent(self, event):
         super().showEvent(event)
         if not self._splitter_initialized:
-            available = self.splitter.width() - self.splitter.handleWidth()
-            self._inspector_width = round(available * 0.3)
             self._splitter_initialized = True
         if not self.active_runs.recheck():
             self._refresh()
@@ -343,7 +344,7 @@ class NetworkPanel(QWidget):
             self.inspector_action.setChecked(full)
         if full and self._splitter_initialized:
             available = self.splitter.width() - self.splitter.handleWidth()
-            width = min(self._inspector_width or round(available * 0.3), available)
+            width = min(self._inspector_width or min(590, available // 2), available)
             # Qt enforces the children's minimum sizes when the saved width
             # cannot fit after a resize. The Inspector and its data stay alive.
             self.splitter.setSizes([max(1, available - width), width])
@@ -383,10 +384,11 @@ class NetworkPanel(QWidget):
                      f"Reported length: {link.length_km} km"]
         else:
             group = next(group for group in topology.physical_connections if group.node_ids == identifier)
-            title = f"Endpoint group {identifier}"
+            title = "Endpoint group · " + " — ".join(
+                f"{topology.nodes[node_id].label} (ID {node_id})" for node_id in identifier)
             lines = ["Directional link IDs: " + ", ".join(map(str, group.directed_link_ids))]
         if self.state.mode == "topology":
-            self.floating_inspector.set_content(title, "\n".join(lines))
+            self.floating_inspector.set_content(title, "\n".join(lines), section="Topology properties")
             return
         metric = (self.selected_metric if self.state.mode == "single" else
                   self.selected_compare_metric if self.state.mode == "compare" else
@@ -444,21 +446,40 @@ class NetworkPanel(QWidget):
                                       "Tied maximum: ") + names)
             if result.excluded:
                 lines.append(f"Excluded unreadable runs: {len(result.excluded)}")
-        self.floating_inspector.set_content(title, "\n".join(lines))
+        _, explanation = metric_presentation(metric.element, metric.field, self.topology_inspector.results.contract)
+        section, mode_help = {
+            "single": ("Reported result", ""),
+            "compare": ("Run comparison", DIFFERENCE_HELP),
+            "multi": ("Spread across runs", SPREAD_HELP),
+        }[self.state.mode]
+        body = "\n".join(lines)
+        self.floating_inspector.set_content(title, body, section=section,
+                                            tooltip=educational_tooltip(body, explanation, mode_help, PERIOD_HELP))
 
     def _selector(self, name, parent):
-        selector = QComboBox(parent)
+        selector = SelectionComboBox(parent)
         selector.setAccessibleName(name)
         selector.setMinimumContentsLength(12)
         selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         selector.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         return selector
 
+    @staticmethod
+    def _add_metric_choices(selector, contract, mode_help=""):
+        role = Qt.ItemDataRole.ToolTipRole
+        for metric in MAP_METRICS:
+            title, explanation = metric_presentation(metric.element, metric.field, contract)
+            selector.addItem(title, metric.field)
+            selector.setItemData(selector.count() - 1, educational_tooltip(explanation, mode_help), role)
+        selector.setToolTip(selector.currentData(role))
+        selector.currentIndexChanged.connect(
+            lambda index: selector.setToolTip(selector.itemData(index, role) or ""))
+
     def _add_palette_selector(self, mode, layout, parent):
         key = f"network/{mode}/palette"
         default = DEFAULT_PALETTES[mode]
         saved = self.settings.value(key, default)
-        selector = QComboBox(parent)
+        selector = SelectionComboBox(parent)
         selector.setAccessibleName("Color Palette")
         selector.addItems(SEQUENTIAL_PALETTES)
         index = selector.findText(saved) if isinstance(saved, str) else -1

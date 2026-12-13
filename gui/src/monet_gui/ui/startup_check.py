@@ -5,12 +5,14 @@ from PyQt6.QtWidgets import (
     QLabel,
     QPushButton,
     QTextEdit,
+    QSizePolicy,
     QVBoxLayout,
     QHBoxLayout,
 )
 
 from monet_gui.application.contract_detection import RemoteContractSource
 from monet_gui.ui.contract_check_worker import ContractCheckWorker, CandidateRetrievalWorker
+from monet_gui.ui.theme import resize_for_screen
 
 # Official feed for the optional backend contract update check.
 REMOTE_CONTRACT_SOURCE = RemoteContractSource(
@@ -39,7 +41,6 @@ class StartupCheckWindow(QWidget):
             Qt.WindowType.Window
             | Qt.WindowType.FramelessWindowHint
         )
-        self.setFixedSize(480, 340)
 
         self.contract = contract
         self.contract_path = contract_path
@@ -75,15 +76,16 @@ class StartupCheckWindow(QWidget):
         self.engine_label = QLabel("○ Docker Engine: Pending")
         self.image_label = QLabel("○ MONet Simulator Image: Pending")
         self.status_label = QLabel("Starting checks...")
-        self.image_label.setWordWrap(True)
-        self.status_label.setWordWrap(True)
         for label in (self.contract_label, self.cli_label, self.engine_label,
                       self.image_label, self.status_label):
             label.setTextFormat(Qt.TextFormat.PlainText)
+            label.setWordWrap(True)
 
         self.details = QTextEdit()
         self.details.setReadOnly(True)
-        self.details.setFixedHeight(85)
+        self.details.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        self.details.setMinimumHeight(2 * self.details.fontMetrics().lineSpacing() + 8)
+        self.details.setMaximumHeight(5 * self.details.fontMetrics().lineSpacing() + 8)
         self.details.hide()
 
         self.retry_button = QPushButton("Retry")
@@ -122,15 +124,14 @@ class StartupCheckWindow(QWidget):
 
         layout.addWidget(title)
         layout.addWidget(subtitle)
-        layout.addSpacing(15)
         layout.addWidget(self.contract_label)
         layout.addWidget(self.cli_label)
         layout.addWidget(self.engine_label)
         layout.addWidget(self.image_label)
         layout.addWidget(self.status_label)
-        layout.addWidget(self.details)
         layout.addWidget(self.update_label)
-        layout.addStretch()
+        layout.addWidget(self.details, 1)
+        layout.addStretch(0)
         layout.addLayout(update_layout)
         layout.addLayout(recovery_layout)
         layout.addLayout(button_layout)
@@ -141,6 +142,7 @@ class StartupCheckWindow(QWidget):
         self.error_button.clicked.connect(self._toggle_details)
         self.close_button.clicked.connect(self.close)
 
+        resize_for_screen(self, 480, 340)
         self._center_window()
 
         QTimer.singleShot(0, self._run_checks)

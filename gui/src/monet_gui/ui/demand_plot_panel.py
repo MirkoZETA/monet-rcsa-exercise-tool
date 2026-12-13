@@ -68,7 +68,7 @@ class DemandPlotPanel(QWidget):
         self.message_label.setTextFormat(Qt.TextFormat.PlainText)
         self.message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.message_label.setWordWrap(True)
-        self.message_label.setStyleSheet("color: #40566a; font-size: 14px;")
+        self.message_label.setStyleSheet("color: #40566a;")
         layout.addWidget(self.toolbar)
         layout.addWidget(self.canvas, 1)
         layout.addWidget(self.message_label, 1)

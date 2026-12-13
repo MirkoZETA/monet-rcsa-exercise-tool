@@ -1,5 +1,9 @@
 # Third-party notices and distribution boundaries
 
+This reference is for recipients checking notices and for maintainers preparing
+to redistribute the GUI. It identifies third-party components, explains how
+the app obtains topology data, and points to the records for a specific package.
+
 Original GUI contributions are licensed under GPL-3.0-only;
 see [LICENSING.md](LICENSING.md). Building from source installs dependencies
 separately. Frozen packages include selected Python modules, native libraries

@@ -1,5 +1,9 @@
 # GUI licensing
 
+Use this guide if you receive, modify or redistribute MONet GUI and need to
+identify which files the GUI license covers and what to review before
+redistribution.
+
 The original MONet GUI contributions included in this repository are licensed under **GPL-3.0-only**. The applicable license text is provided in [LICENSE](LICENSE).
 
 The licensing scope covers the following components:

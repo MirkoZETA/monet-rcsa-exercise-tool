@@ -1,12 +1,13 @@
 """Clickable, viewport-anchored presentation of Network legend information."""
 
-from PyQt6.QtCore import QEvent, QRect, QTimer, Qt
+from PyQt6.QtCore import QEvent, QRect, QSize, QTimer, Qt
 from PyQt6.QtGui import QColor, QImage, QPixmap
 from PyQt6.QtWidgets import (
     QApplication, QFrame, QHBoxLayout, QLabel, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from monet_gui.ui.scientific_palette import ZERO_SPREAD_NOTE, ramp_colors
+from monet_gui.ui.theme import information_icon
 
 
 class FloatingLegend(QFrame):
@@ -34,12 +35,20 @@ class FloatingLegend(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 6)
         layout.setSpacing(4)
-        self.compact_title = QLabel("Topology · ⓘ", self)
+        self.compact_header = QWidget(self)
+        header = QHBoxLayout(self.compact_header)
+        header.setContentsMargins(0, 0, 0, 0)
+        self.compact_title = QLabel("Topology", self.compact_header)
         self.compact_title.setTextFormat(Qt.TextFormat.PlainText)
         self.compact_title.setWordWrap(True)
         self.compact_title.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         self.compact_title.setStyleSheet("font-weight: 600;")
-        layout.addWidget(self.compact_title)
+        header.addWidget(self.compact_title, 1)
+        self.info = QLabel(self.compact_header)
+        self._info_icon = information_icon()
+        self._update_info_icon()
+        header.addWidget(self.info)
+        layout.addWidget(self.compact_header)
         self.title = QLabel(self)
         self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.title.setWordWrap(True)
@@ -145,7 +154,7 @@ class FloatingLegend(QFrame):
             self.ramp.setProperty("legendScaleToolTip", hint)
             self.expanded_ramp.setProperty("legendScaleToolTip", hint)
         self.title.setProperty("legendFullText", self.title.text())
-        self.compact_title.setText(compact_title + "  ⓘ")
+        self.compact_title.setText(compact_title)
         self.compact_minimum.setText(minimum)
         self.compact_maximum.setText(maximum)
         self.expanded_minimum.setText("Ref " + minimum)
@@ -171,7 +180,7 @@ class FloatingLegend(QFrame):
         self.setFocus()
 
     def _refresh_visibility(self):
-        self.compact_title.setVisible(not self._expanded)
+        self.compact_header.setVisible(not self._expanded)
         self.title.setVisible(self._expanded)
         self.compact_scale.setVisible(not self._expanded and self._has_scale)
         self.expanded_scale.setVisible(self._expanded and self._has_scale)
@@ -210,6 +219,14 @@ class FloatingLegend(QFrame):
                 self.toggle()
             return True
         return super().eventFilter(watched, event)
+
+    def _update_info_icon(self):
+        self.info.setPixmap(self._info_icon.pixmap(QSize(16, 16), self.devicePixelRatioF()))
+
+    def event(self, event):
+        if event.type() == QEvent.Type.DevicePixelRatioChange:
+            self._update_info_icon()
+        return super().event(event)
 
     def wheelEvent(self, event):
         self._scroll_wheel(event)

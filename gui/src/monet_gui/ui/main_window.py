@@ -23,6 +23,7 @@ from monet_gui.ui.plot_refresh import PlotRefreshCoordinator
 from monet_gui.ui.plot_common import PlotNavigationToolbar
 from monet_gui.ui.export_plot_dialog import ExportPlotDialog
 from monet_gui.ui.detached_export import export_contributors, snapshot_panel, render_export
+from monet_gui.ui.theme import available_client_size, resize_for_screen
 
 
 class ActiveDockHeader(QPushButton):
@@ -42,7 +43,6 @@ class MainWindow(QMainWindow):
         self.setPalette(window_palette)
         self.setAutoFillBackground(True)
         self.setWindowTitle("MONet GUI")
-        self.resize(1000, 700)
         self.job_manager = JobManager(self, contract=contract)
         self.plot_settings = plot_settings if plot_settings is not None else QSettings('MONet', 'MONet GUI')
         self.active_runs = ActiveRuns(self)
@@ -52,12 +52,12 @@ class MainWindow(QMainWindow):
 
         self.application_header = QWidget(self)
         self.application_header.setObjectName("applicationHeader")
-        self.application_header.setFixedHeight(48)
+        self.application_header.setMinimumHeight(40)
         self.application_header.setStyleSheet("""
             QWidget#applicationHeader { background: #f8fafc; border-bottom: 1px solid #dce4eb; }
-            QLabel#applicationTitle { color: #1d3145; font-size: 15px; font-weight: 700; border: 0; }
+            QLabel#applicationTitle { color: #1d3145; font-weight: 700; border: 0; }
             QToolButton#applicationOverflow { background: transparent; color: #263b50;
-                border: 1px solid transparent; border-radius: 5px; font-size: 20px; }
+                border: 1px solid transparent; border-radius: 5px; padding: 3px 7px; font-size: 20px; }
             QToolButton#applicationOverflow:hover { background: #eaf0f5; }
             QToolButton#applicationOverflow:focus { border-color: #3977a4; }
             QToolButton#applicationOverflow::menu-indicator { image: none; }
@@ -87,7 +87,7 @@ class MainWindow(QMainWindow):
         self.overflow_button.setToolTip(
             "More actions: Full Inspector, Active Simulations and Simulation Diagnostics")
         self.overflow_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.overflow_button.setFixedSize(34, 32)
+        self.overflow_button.setMinimumSize(34, 32)
         header_layout.addWidget(self.overflow_button)
         self.new_simulation_button = QPushButton("+ New Simulation", self.application_header)
         self.new_simulation_button.setObjectName("newSimulationButton")
@@ -132,7 +132,7 @@ class MainWindow(QMainWindow):
             QTabWidget::tab-bar { left: 10px; }
             QTabBar { background: #ffffff; }
             QTabBar::tab { background: #ffffff; color: #586b7b; border: 0;
-                border-bottom: 2px solid transparent; padding: 7px 17px; min-height: 19px; }
+                border-bottom: 2px solid transparent; padding: 5px 17px; }
             QTabBar::tab:selected { color: #1d527b; border-bottom-color: #3977a4;
                 font-weight: 600; }
             QTabBar::tab:hover:!selected { background: #f2f6f9; color: #263b50; }
@@ -184,7 +184,7 @@ class MainWindow(QMainWindow):
         self.active_dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
         self.active_dock_header = ActiveDockHeader(self.active_dock)
         self.active_dock_header.setObjectName("activeDockHeader")
-        self.active_dock_header.setFixedHeight(28)
+        self.active_dock_header.setMinimumHeight(26)
         self.active_dock_header.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.active_dock_header.setStyleSheet("""
             QPushButton#activeDockHeader {
@@ -208,7 +208,7 @@ class MainWindow(QMainWindow):
             }
         """)
         active_layout = QVBoxLayout(self.active_panel)
-        active_layout.setContentsMargins(8, 6, 8, 8)
+        active_layout.setContentsMargins(8, 4, 8, 6)
         self.active_table = ActiveRunsTable(self.active_runs, self.job_manager.contract, self.active_panel,
                                             job_manager=self.job_manager)
         self.add_existing_button = QPushButton("Add Existing Run", self.active_panel)
@@ -265,6 +265,10 @@ class MainWindow(QMainWindow):
         self.jobs_action = QAction("Simulation Diagnostics", self)
         self.view_menu.addAction(self.jobs_action)
         self.jobs_action.triggered.connect(self._open_jobs_dialog)
+        if self.minimumSizeHint().height() + 40 > available_client_size(self).height():
+            self._toggle_active_dock()
+            self._expanded_dock_height = None
+        resize_for_screen(self, 1000, 700)
 
     @property
     def active_dock_collapsed(self):
@@ -304,7 +308,7 @@ class MainWindow(QMainWindow):
             self.cancel_selected_button.hide()
             self.remove_active_button.hide()
             self.active_panel.setFixedHeight(0)
-            dock.setFixedHeight(self.active_dock_header.height() + 8)
+            dock.setFixedHeight(self.active_dock_header.sizeHint().height() + 8)
         self._update_active_dock_header()
 
     def _gallery_topology_changed(self, topology_id):

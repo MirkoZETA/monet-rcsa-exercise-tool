@@ -5,6 +5,7 @@ from PyQt6.QtWidgets import QComboBox, QFormLayout, QGroupBox, QLabel, QSpinBox,
 
 from monet_gui.backend_contract import BackendContract
 from monet_gui.application.simulation_config import parameter_order
+from monet_gui.ui.theme import SelectionComboBox
 
 
 class SimulationParameterForm(QGroupBox):
@@ -19,7 +20,7 @@ class SimulationParameterForm(QGroupBox):
                 continue
 
             if parameter["type"] == "choice":
-                control = QComboBox(self)
+                control = SelectionComboBox(self)
                 for choice in parameter["choices"]:
                     control.addItem(choice["label"], choice["id"])
                 control.setCurrentIndex(control.findData(parameter.get("default")))

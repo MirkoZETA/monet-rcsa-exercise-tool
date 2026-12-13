@@ -235,7 +235,7 @@ class NetworkView(QGraphicsView):
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setBackgroundBrush(QColor("#ffffff"))
-        self.setMinimumSize(120, 120)
+        self.setMinimumWidth(120)
 
         self.node_items = {}
         self.link_items = {}
@@ -379,10 +379,9 @@ class NetworkView(QGraphicsView):
         self.scene().setSceneRect(self._network_rect.adjusted(
             -self._network_rect.width() * 4, -self._network_rect.height() * 4,
             self._network_rect.width() * 4, self._network_rect.height() * 4))
-        font.setPixelSize(13)
         for label in self.label_items.values():
             label.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations)
-            label.setFont(font)
+            label.setFont(self.font())
         self._labels_ready = True
 
     def _update_links(self):

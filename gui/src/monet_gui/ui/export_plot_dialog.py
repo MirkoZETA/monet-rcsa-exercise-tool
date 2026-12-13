@@ -3,10 +3,11 @@ import os
 from pathlib import Path
 
 from PyQt6.QtCore import QSettings, QStandardPaths, Qt, pyqtSignal
-from PyQt6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog,
+from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QFileDialog,
                              QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                              QPushButton, QVBoxLayout)
 from monet_gui.ui.plot_export import FORMATS, ExportDestinationExists, save_plot
+from monet_gui.ui.theme import SelectionComboBox, resize_for_screen
 
 MAX_FILENAME_BYTES = 255
 
@@ -39,21 +40,20 @@ class ExportPlotDialog(QDialog):
         self.create_figure = create_figure
         self.still_current = still_current
         self.settings = settings if settings is not None else QSettings('MONet', 'MONet GUI')
-        self.resize(540, 330)
         layout = QVBoxLayout(self)
         form = QFormLayout()
         self.plot_label = QLabel(title, self)
         self.plot_label.setTextFormat(Qt.TextFormat.PlainText)
         self.plot_label.setWordWrap(True)
         form.addRow('Plot', self.plot_label)
-        self.format_combo = QComboBox(self)
+        self.format_combo = SelectionComboBox(self)
         self.format_combo.addItems([f.upper() for f in FORMATS])
         form.addRow('Format', self.format_combo)
-        self.dpi_combo = QComboBox(self)
+        self.dpi_combo = SelectionComboBox(self)
         for dpi in (150, 300, 600):self.dpi_combo.addItem(f'{dpi} DPI', dpi)
         self.dpi_combo.setCurrentIndex(1)
         form.addRow('Resolution', self.dpi_combo)
-        self.size_combo = QComboBox(self)
+        self.size_combo = SelectionComboBox(self)
         for title, size in (('Compact — 8 × 5 inches', (8, 5)),
                             ('Standard — 10 × 6 inches', (10, 6)),
                             ('Large — 12 × 7 inches', (12, 7))):
@@ -83,6 +83,7 @@ class ExportPlotDialog(QDialog):
         self.browse_button.clicked.connect(self._browse)
         self.format_combo.currentIndexChanged.connect(self._format_changed)
         self._format_changed()
+        resize_for_screen(self, 540, 330)
 
     def _format_changed(self):
         fmt = self.format_combo.currentText().lower()
