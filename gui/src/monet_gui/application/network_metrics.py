@@ -22,7 +22,7 @@ class MapMetric:
 
     @property
     def title(self):
-        return f"{self.label} ({self.unit})"
+        return self.label if self.unit == "count" else f"{self.label} ({self.unit})"
 
     @property
     def difference_unit(self):
@@ -32,7 +32,7 @@ class MapMetric:
 MAP_METRICS = (
     MapMetric("utilization_pct", "Link utilization", "link", "%", Decimal(0), Decimal(100)),
     MapMetric("average_utilization_pct", "Average link utilization", "link", "%", Decimal(0), Decimal(100)),
-    MapMetric("num_active_fibers", "Active fibers", "link", "count", Decimal(0), Decimal(4)),
+    MapMetric("num_active_fibers", "Active fiber count", "link", "count", Decimal(0), Decimal(4)),
     MapMetric("trx_count", "Transceiver count", "node", "count", Decimal(0), Decimal(500)),
     MapMetric("wss_count", "WSS count", "node", "count", Decimal(0), Decimal(16)),
     MapMetric("mux_demux_count", "Mux/demux count", "node", "count", Decimal(0), Decimal(16)),

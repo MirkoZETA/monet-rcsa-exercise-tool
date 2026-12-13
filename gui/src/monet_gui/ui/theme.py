@@ -1,8 +1,64 @@
-"""Application-wide light appearance, independent of the desktop color scheme."""
+"""Shared widget behavior and application-wide light appearance."""
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor, QPalette
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPalette, QPen, QPixmap
+from PyQt6.QtWidgets import QApplication, QComboBox, QStyle
+
+
+def available_client_size(window):
+    """Leave room in the screen's logical work area for window decorations."""
+    screen = window.screen()
+    if screen is None:
+        return window.maximumSize()
+    title_height = (0 if window.windowFlags() & Qt.WindowType.FramelessWindowHint
+                    else window.style().pixelMetric(QStyle.PixelMetric.PM_TitleBarHeight))
+    return (screen.availableGeometry().size() - QSize(12, title_height + 12)).expandedTo(QSize(1, 1))
+
+
+def resize_for_screen(window, width, height):
+    window.resize(QSize(width, height).boundedTo(available_client_size(window)))
+
+
+def information_icon():
+    """Draw the Network information mark without relying on a font glyph."""
+    icon = QIcon()
+    color = QColor("#285f88")
+    for scale in (1, 2, 3):
+        image = QPixmap(18 * scale, 18 * scale)
+        image.setDevicePixelRatio(scale)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(QPen(color, 1.4, cap=Qt.PenCapStyle.RoundCap))
+        painter.drawEllipse(QRectF(2, 2, 14, 14))
+        painter.drawLine(QPointF(9, 8.5), QPointF(9, 12.5))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        painter.drawEllipse(QPointF(9, 5.9), 0.9, 0.9)
+        painter.end()
+        icon.addPixmap(image)
+    return icon
+
+
+class SelectionComboBox(QComboBox):
+    """Commit a popup item click if Qt's opening-release guard suppressed it."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.view().clicked.connect(self._commit_popup_click)
+
+    def _commit_popup_click(self, index):
+        # Qt normally consumes the release itself. A click delivered by the
+        # view has its own press, so it cannot be the release that opened it.
+        selectable = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable
+        if not self.view().isVisible() or index.flags() & selectable != selectable:
+            return
+        self.hidePopup()
+        self.setCurrentIndex(index.row())
+        row, label = self.currentIndex(), self.currentText()
+        if row >= 0:
+            self.activated.emit(row)
+            self.textActivated.emit(label)
 
 
 def apply_light_theme(app: QApplication) -> None:

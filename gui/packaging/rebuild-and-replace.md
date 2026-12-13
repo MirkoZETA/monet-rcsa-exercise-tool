@@ -1,25 +1,27 @@
 # MONet GUI source delivery and library replacement
 
-Use the source and build information that accompany your binary release.
+This guide is for recipients who want to find the matching source or use
+compatible modified libraries, and for distributors who need to supply and
+verify that source and replacement route. Use it with the source and build
+information that accompany your desktop package.
+
 Retain the original GPL, LGPL and third-party texts. Users may modify and
 rebuild compatible libraries, run the resulting application and exercise
 applicable reverse-engineering rights for debugging those modifications.
 
 ## Find the matching source
 
-For GUI 0.1.1, consult `source-index.json` in the release's dependency source
+Consult `source-index.json` in the release's dependency source
 archive. Use the application source archive that the release identifies
 for your binaries. Verify the archive and package hashes against the release's
 `SHA256SUMS`. On Linux use `sha256sum -c SHA256SUMS`, and on macOS use
 `shasum -a 256 -c SHA256SUMS`. In PowerShell, compare the listed hashes with
 `(Get-FileHash -Algorithm SHA256 <file>).Hash.ToLowerInvariant()`.
 
-The bundled [historical source index](source-index.json) records the inputs for
-v0.1.0 workflow run 46710888963 at source commit
-`a649ae51db9d72f2380c7428a73456d86e60dfb2`. Its status fields describe that
-historical record. Use the release-specific index to identify current source,
-patches, notices and native components. The compile-time `QT_VERSION_STR`
-and runtime `qVersion()` are separate version checks.
+The bundled [reference source index](source-index.json) describes an earlier
+build. Use the release-specific index to identify the source, patches, notices
+and native components for your package. The compile-time `QT_VERSION_STR` and
+runtime `qVersion()` are separate version checks.
 
 For distribution, record the actual build commit, binary and report hashes,
 dependency lock files, Python version and build metadata. Supply the matching
@@ -111,7 +113,7 @@ deviation from stock locks; do not falsely reuse the old artifact's hashes.
 4. On Mac, work on the copy, sign changed inner frameworks/libraries and finally
    the app with a local ad-hoc identity (`codesign --force --sign - <path>`), inner
    components first. Then verify `codesign --verify --deep --strict <copy.app>`.
-   Preserve required entitlements and links. No owner signing key is needed.
+   Preserve required entitlements and links.
    Check launch on the target system because Gatekeeper can restrict
    unnotarized and quarantined bundles.
 5. Run the copy with `QT_DEBUG_PLUGINS=1` and disposable application data/config.

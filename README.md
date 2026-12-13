@@ -20,6 +20,22 @@ at Universität der Bundeswehr München.
 > [!IMPORTANT]
 > Docker is required to run this project.
 
+## MONet GUI
+
+MONet GUI is a desktop app for students and instructors to run RCSA
+simulations, explore the network and compare results in plots. You need Docker
+with Linux container support, internet access for the first simulator
+download and a writable Documents folder. Packages are available for Windows,
+macOS and Ubuntu. See the [GUI guide](gui/README.md) for platform requirements.
+
+1. Install and start Docker. On Windows and Mac, open Docker Desktop.
+2. Download the package for your computer from the
+   [MONet GUI v0.1.2 release](https://github.com/MirkoZETA/monet-rcsa-exercise-tool/releases/tag/gui-v0.1.2).
+   On Windows, run Setup. On Mac or Ubuntu, extract the package and open the app.
+3. When startup checks finish, choose **+ New Simulation** and **Run Simulation**
+   with the default settings. Expand **Active Simulations** if it is collapsed.
+   When the run shows **Completed**, select it in **Network → Single Run**.
+
 ## Quick start
 
 Pull the published Docker image and run a simulation:
@@ -89,7 +105,7 @@ docker run --rm `
 ├── .github
 │   └── workflows
 │       └── release.yml
-├── gui/ (TO DO)
+├── gui
 │   └── README.md
 ├── simulator
 │   ├── main.cpp
@@ -112,8 +128,7 @@ docker run --rm `
 `simulator.hpp` is the bundled MONet simulator library. Shared command-line
 parsing and route-ordering helpers are in `utils.hpp`, simulation setup is in
 `main.cpp`, and spectrum-allocation implementations belong in `algorithms.hpp`.
-The `gui` directory is reserved for the future graphical interface and does not
-currently contain an implementation.
+The `gui` directory contains the desktop application and its [user guide](gui/README.md).
 
 ## Command-line interface
 

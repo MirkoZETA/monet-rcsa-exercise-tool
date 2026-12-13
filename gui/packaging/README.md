@@ -1,11 +1,40 @@
-# Build MONet GUI for desktop
+# Run from source or build MONet GUI for desktop
 
-These recipes build GUI 0.1.1 with the bootstrap contract and schema for
-backend v0.3.0, PyQt6 and Matplotlib's QtAgg, Agg, SVG and PDF backends. Use a
-complete source tree with the root contract files and run the commands from its
+This guide is for developers running the GUI from source and maintainers
+building or checking desktop packages. To install a released app for class,
+start with the [MONet GUI Quick Start](../README.md#quick-start).
+
+## Run from source
+
+Use Python 3.12 or 3.13 in an isolated virtual environment and a complete
+source tree with the root contract and schema. From the repository root with
+the environment active, run:
+
+```sh
+python -m pip install -e ./gui
+python -m monet_gui
+```
+
+The supported source layout uses the root contract and schema alongside
+`gui/`. The standalone wheel lacks those files. Running the desktop app
+from source still requires Docker for simulations and uncached topology.
+
+On Linux Wayland, a launch from the VS Code Snap can inherit incompatible
+GNOME schemas and fail with `xsettings` and `antialiasing`. The app
+defaults to the generic Qt platform theme in that environment and respects
+an explicit `QT_QPA_PLATFORMTHEME` setting. For older builds or other
+launchers, start from a regular desktop terminal or prefix the launch
+command with `QT_QPA_PLATFORMTHEME=generic`, for example
+`QT_QPA_PLATFORMTHEME=generic python -m monet_gui` or
+`QT_QPA_PLATFORMTHEME=generic ./MONet-GUI-Linux`.
+
+## Build desktop packages
+
+These recipes build GUI v0.1.2 with the v0.3.1 bootstrap contract, its schema,
+PyQt6 and Matplotlib. Use a complete source tree and run the commands from its
 root. Docker is required to run simulations and retrieve uncached topology data.
 
-## Windows x86_64
+### Windows x86_64
 
 Build on Windows with Python 3.12 x64, Git and PowerShell. The package targets
 Windows 10 version 1809 or later and Windows 11 on x86_64. The build host
@@ -20,7 +49,7 @@ The first command creates or reuses `.venv-windows-build`, installs the
 hash-locked Windows requirements, verifies the environment and builds the
 internal PyInstaller bundle at `dist\MONet-GUI`. The second obtains and
 verifies the pinned Inno Setup compiler and creates the single
-`MONet-GUI-0.1.1-windows-x86_64-Setup.exe`. Keep the onedir bundle for
+`MONet-GUI-0.1.2-windows-x86_64-Setup.exe`. Keep the onedir bundle for
 inspection and retain the reported compiler, installer recipe, notice and
 binary SHA-256 values with the build revision. The installer uses Inno Setup
 6.7.4 and RemObjects Pascal Script. The installed `windows-installer-notices.txt`
@@ -55,7 +84,7 @@ folders; it does not delete simulation results. `-Console` builds a separate
 build transcript/environment record and PyInstaller warning file for diagnosis.
 Linux/macOS cannot build this Windows executable through this recipe.
 
-## Linux x86_64
+### Linux x86_64
 
 Use native Linux x86_64 and Python 3.12. The release workflow selects Ubuntu 24.04;
 this sets a host ABI/Qt baseline, not a guarantee for every Linux distribution.
@@ -73,7 +102,7 @@ its `.tar.gz` archive preserves links and permissions. The spec retains the
 interpreter's expat library when present to avoid the observed Conda ABI mismatch.
 Build each target on its native platform.
 
-## macOS arm64 and Intel x86_64
+### macOS arm64 and Intel x86_64
 
 Build on a matching native Mac with Python 3.12; cross-architecture/OS builds are
 refused. For Apple Silicon:
@@ -88,7 +117,7 @@ python3.12 gui/packaging/build_macos.py --arch arm64 --output /tmp/monet-arm64
 Intel uses `--arch x86_64` and a separate output directory. Each architecture uses
 its own existing wheel/hash lock, including build-only macholib. Keep the complete
 `.app`; the collector's native `ditto` archive preserves links and permissions.
-The spec derives the bundle version from `gui/pyproject.toml`. Confirm `0.1.1` in
+The spec derives the bundle version from `gui/pyproject.toml`. Confirm `0.1.2` in
 the bundle's Info.plist. The build uses ad-hoc signing. Gatekeeper can restrict
 unnotarized apps. Check Docker CLI discovery from Finder and verify interactive
 Docker Desktop use on the intended macOS version.
@@ -106,14 +135,14 @@ uses read-only repository permissions.
   The Windows job still compiles and tests the installer.
 - With `upload_artifacts=true`, successful jobs also upload the complete
   package, manifest and SHA-256 file as workflow artifacts. The Windows job
-  retains a separate onedir artifact for private inspection.
+  also produces a separate onedir artifact for inspecting the installed payload.
 
 The collector checks contract/schema hashes and absence of bundled topology data, Qt/Matplotlib resources and
 macOS architecture/development signature. Its manifest records source commit,
 platform, Python/dependencies, backend/image and archive SHA-256, with separate
 build, frozen-startup, Docker and end-to-end statuses. The collector reads the
 GUI version from `gui/pyproject.toml`. Packages use
-`MONet-GUI-0.1.1-<platform>-<arch>` with `-Setup.exe` on Windows, `.zip`
+`MONet-GUI-0.1.2-<platform>-<arch>` with `-Setup.exe` on Windows, `.zip`
 on macOS and `.tar.gz` on Linux. Each package includes the `legal/` notice
 inventory and retained original texts and has a companion manifest and
 SHA-256 record.

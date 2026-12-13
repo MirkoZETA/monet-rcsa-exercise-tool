@@ -258,11 +258,13 @@ def inspect_bundle(bundle,root,mac=False,*,system=None):
     # Reuse production validation, including the eleven presentation definitions.
     sys.path.insert(0,str(root/'gui/src'))
     from monet_gui.backend_contract import parse_contract
-    validated=parse_contract(json.dumps(contract).encode())
-    if (contract['backend']['release']!='0.3.0' or contract['result_profile']!='monet-reports/0.3.0'
-            or len(validated.plots)!=11
-            or len(validated.choices('spectrum_allocation'))!=5):
-        raise RuntimeError('Unexpected production v0.3.0 catalog.')
+    validated = parse_contract(json.dumps(contract).encode(), require_topology=True)
+    if (contract['backend']['release'] != '0.3.1'
+            or contract['result_profile'] != 'monet-reports/0.3.0'
+            or len(validated.plots) != 11
+            or len(validated.choices('spectrum_allocation')) != 5
+            or len(validated.choices('network')) != 8):
+        raise RuntimeError('Unexpected production v0.3.1 catalog.')
     required=['backend_contract.json','backend_contract.schema.json','matplotlibrc',
               {'darwin':'libqcocoa.dylib','win32':'qwindows.dll','linux':'libqxcb.so'}[system]]
     located={}

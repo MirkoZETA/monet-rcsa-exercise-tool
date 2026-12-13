@@ -33,6 +33,14 @@ class _ElidedLabel(QLabel):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._elide()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange:
+            self._elide()
+
+    def _elide(self):
         self.setText(self.fontMetrics().elidedText(
             self.full_text, Qt.TextElideMode.ElideRight, self.contentsRect().width()))
 
@@ -94,16 +102,16 @@ class PlotGallery(QWidget):
         self.setObjectName("plotGallery")
         self.setStyleSheet("""
             QWidget#plotGallery, QWidget#plotGalleryContent { background: #ffffff; }
-            QLabel#galleryTitle { color: #1d3145; font-size: 16px; font-weight: 600; }
-            QLabel#galleryIntro { color: #40566a; font-size: 12px; }
-            QLabel#plotCategory { color: #1d527b; font-size: 13px; font-weight: 600; }
+            QLabel#galleryTitle { color: #1d3145; font-weight: 700; }
+            QLabel#galleryIntro { color: #40566a; }
+            QLabel#plotCategory { color: #1d527b; font-weight: 600; }
             QPushButton#plotCard { background: #f8fafc; border: 1px solid #dce4eb; border-radius: 4px; }
             QPushButton#plotCard:hover { background: #edf3f8; border-color: #91adc2; }
             QPushButton#plotCard:focus { background: #eaf2f8; border: 2px solid #3977a4; }
             QPushButton#plotCard:pressed { background: #dceaf4; border-color: #285f88; }
-            QLabel#plotTitle { color: #263b50; font-size: 13px; font-weight: 600; background: transparent; }
-            QLabel#plotDescription { color: #40566a; font-size: 12px; background: transparent; }
-            QLabel#plotMetadata { color: #586b7b; font-size: 12px; background: transparent; }
+            QLabel#plotTitle { color: #263b50; font-weight: 600; background: transparent; }
+            QLabel#plotDescription { color: #40566a; background: transparent; }
+            QLabel#plotMetadata { color: #586b7b; background: transparent; }
         """)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 6, 12, 6)
@@ -172,10 +180,16 @@ class PlotGallery(QWidget):
             self._reflow_timer.start(0)
         return super().eventFilter(watched, event)
 
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange and hasattr(self, "_reflow_timer"):
+            self._reflow_timer.start(0)
+
     def _reflow(self):
         width = self.scroll_area.viewport().width()
         spacing = self.COLUMN_SPACING
-        columns = min(self.MAX_COLUMNS, max(1, (width + spacing) // (self.MIN_CARD_WIDTH + spacing)))
+        card_width = max(self.MIN_CARD_WIDTH, 14 * self.fontMetrics().height())
+        columns = min(self.MAX_COLUMNS, max(1, (width + spacing) // (card_width + spacing)))
         if columns == self.column_count:
             return
         self.column_count = columns

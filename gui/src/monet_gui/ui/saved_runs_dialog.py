@@ -4,13 +4,13 @@ from PyQt6.QtWidgets import (
 )
 
 from monet_gui.application.saved_runs import SavedRun
+from monet_gui.ui.theme import resize_for_screen
 
 
 class SavedRunsDialog(QDialog):
     def __init__(self, runs: list[SavedRun], parent=None):
         super().__init__(parent)
         self.setWindowTitle("Add Existing Run")
-        self.resize(850, 400)
         self.runs = runs
         layout = QVBoxLayout(self)
         self.table = QTableWidget(len(runs), 4, self)
@@ -43,6 +43,7 @@ class SavedRunsDialog(QDialog):
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
         layout.addWidget(self.buttons)
+        resize_for_screen(self, 850, 400)
 
     def selected_runs(self) -> list[SavedRun]:
         rows = sorted(index.row() for index in self.table.selectionModel().selectedRows())

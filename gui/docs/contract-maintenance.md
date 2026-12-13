@@ -1,187 +1,183 @@
 # Backend contract maintenance
 
-MONet GUI uses the [backend contract](../../backend_contract.json) to build the
-simulation form, invoke the Dockerized simulator and interpret its reports.
-GUI 0.1.1 ships a bootstrap for backend v0.3.0. The Docker image is pinned by
-digest in that file. Keep the [JSON Schema](../../backend_contract.schema.json)
-with the source and bundled bootstrap.
+Use this guide when releasing a MONet simulator build or changing an option,
+topology or report used by MONet GUI. The [backend contract](../../backend_contract.json)
+tells the desktop app which image to run, which arguments to pass and how to
+read its results. Routine compatible updates use the startup contract update
+and require no GUI rebuild.
 
-| Contract section | What it describes |
-| --- | --- |
-| `schema_version`, `backend`, `docker` | Contract format, simulator release and image reference |
-| `parameters` | Form fields, defaults, constraints and simulator arguments |
-| `resources.topologies` | Topology IDs and graph files in the image |
-| `result_profile`, `outputs` | Supported report format, paths and CSV field mappings |
-| `plots` | Presentation options for built-in plots |
+## Routine update
 
-## Bind simulator arguments
+1. **Start from the currently published contract.** Compare it with the
+   released simulator. Update `backend.release` and `docker.image` when
+   adopting a new image. Use that release's immutable image digest.
+   Change `parameters`, `resources.topologies` or `outputs` only where
+   the simulator interface actually changes. An internal change with no
+   new image to adopt and no interface change needs no contract edit.
+2. **Check the candidate before publishing.** Validate the JSON against
+   the schema and the installed GUI parser. With disposable data, run a
+   representative simulation and try each new option or topology you
+   intend to expose. Open the network view and an affected plot, check the
+   report meanings and reopen a representative older run if compatibility
+   could be affected. See [Test a candidate](#test-a-candidate).
+3. **Publish the image first, then the contract.** Check that the release's
+   registry tag resolves to the digest in the verified contract. Publish that
+   contract at the [endpoint the GUI checks](https://raw.githubusercontent.com/MirkoZETA/monet-rcsa-exercise-tool/master/backend_contract.json).
+   If a source tag triggers the image build, publish the contract with the new
+   digest once the image is available and verified.
+   From a disposable installation with the previous contract, check that
+   startup offers the expected update and that the GUI starts with the new
+   contract after you choose **Update** and it restarts. Keep the last known
+   compatible contract and image available for [recovery](#recover-from-an-incompatible-update).
 
-The [argument builder](../src/monet_gui/application/simulation_config.py) passes
-literal arguments to the image entry point. Positional bindings use contiguous,
-zero-based `position` values. Named `option` bindings follow the positional
-arguments in option-name order and use separate arguments or `--option=value`
-according to `option_style`. Declare a binding only after checking that the
-released entry point accepts it.
+New choices, topology resources and equivalent CSV mappings generally work
+with the installed GUI. A new binding, report or resource format, field
+meaning or unit conversion may require a GUI update. Refresh the bundled
+bootstrap when fresh installations should start with the newer image before
+checking for updates. MONet GUI v0.1.2 bundles the published v0.3.1 contract,
+which added Lithuania (10 nodes) and USA (75 nodes) without changing the report
+mappings.
 
-Supported parameter types are `choice`, `integer`, `boolean`, `string` and
-`runtime_path`. A choice's `id` is the stored selection, `label` is the form
-text and `token` is the exact argument sent to the backend. Set a choice
-default by ID. Boolean parameters use explicit `true_token` and `false_token`
-values. Check integer and string bounds against the CLI and the form. The v0.3.0
-contract uses seven positional arguments, ending with `output_folder`, which
-the GUI supplies as `/results/reports` inside the container. A runtime path has
-no form control or default and requires an application-supplied value.
-The positions are network, route set, K, route ordering, bitrate set, spectrum
-allocation and output folder.
+## Add an algorithm
 
-To add a spectrum allocation algorithm, append an entry with a unique ID and
-token to `spectrum_allocation.choices`. Keep the CLI position and a valid default.
-Exercise the released image with the new token and verify its reports against
-the existing mappings and scientific providers. A compatible new token uses
-the existing choice control. If adopting a different image, update the backend
-release and image digest to reflect the actual simulator.
+Add a choice to `spectrum_allocation.choices` with a unique `id`, a
+student-facing `label` and the exact CLI `token` accepted by the image.
+For example, the existing First Fit entry has ID `first_fit` and token
+`"1"`. Keep the parameter's CLI binding and default unless the intended
+interface changes. Test the new token and inspect its reports.
 
-## Register a topology and its image resource
+## Add a topology
 
-1. Include the graph and its corresponding traffic inputs in the backend image
-   and verify that the simulator accepts the network token.
-2. Add a choice to the parameter with `resource_ref: "topologies"`. An installed
-   contract requires exactly one such choice parameter and a declared default.
-3. Add a `resources.topologies` entry with the same `id`, a `backend_path` of
-   `resources/topologies/<TOKEN>.json` relative to the image working directory,
-   and `format: "monet-topology/1"`. The file stem must match the CLI token.
-4. Verify extraction and graph validation with an empty cache. Run a simulation
-   and confirm that Network and the applicable Gallery plots can resolve the
-   saved run's topology and report identities.
+1. Include the graph and its corresponding traffic demands in the released
+   image. Confirm the simulator accepts the network token and finds both files.
+2. Add the choice to the network parameter, which has
+   `resource_ref: "topologies"`. For example, Lithuania uses ID
+   `lithuania_10` and token `Lithuania-10nodes`. Keep that parameter's
+   valid default and the IDs and tokens of existing topologies.
+3. Add a `resources.topologies` entry with the same ID, format
+   `monet-topology/1` and a path relative to the image's working directory.
+   Lithuania uses `resources/topologies/Lithuania-10nodes.json`. The
+   filename stem must match the CLI token.
+4. Start from an empty topology cache. Open the new map, run a simulation
+   and check that its saved result opens in Network and the relevant plots.
 
-Use a digest-pinned Docker reference, such as `registry/repository@sha256:<digest>`.
-The general parser also accepts suitable version tags. Normal topology extraction
-requires a digest, and the GUI includes no bundled graphs. The digest reference
-selects the immutable image and scopes the cache. The
-[extractor](../src/monet_gui/application/topology_resources.py) inspects the image
-for its local image ID and working directory, copies the graph from a stopped
-container and validates the graph before caching it. Network and Gallery share
-this resource path. **More actions (⋯) → Retry Plot Resources** retries failures.
+## Update report mappings
 
-The [resolver](../src/monet_gui/application/topology_resolver.py) checks recorded
-topology IDs and CLI tokens against the installed catalog. Contradictory or
-unrecognized identities prevent resolution. Keep IDs and tokens stable for the
-same topology and check the effect of catalog changes on saved runs. Display
-labels can change independently of these identities.
+Use `outputs` to describe a compatible file move or column rename. Keep the
+output and semantic field IDs, types, units and meanings stable. For example,
+if a column is renamed but still measures requested capacity in Gbps,
+keep `required_capacity_gbps` as a decimal in Gbps and change its `column`
+and any affected `key` entries. Check the real headers and rows, including
+missing values and reports with a valid empty population. Preserve the table
+population, definitions and relationships on which the plots rely.
 
-## Map reports and preserve their meaning
+Changing what a field measures needs a separate GUI compatibility review.
+For supported Inspector metrics, the mapped field's `description` can add a
+short note to the existing tooltip. Keep that note consistent with the metric's
+meaning and unit.
 
-The parser supports result profiles `monet-reports/0.2.1`,
-`monet-reports/mapped-1` and `monet-reports/0.3.0`. Keep each declared output
-`schema_version` consistent with the result profile. Give each output a stable
-`id`, a safe relative `path` and a `format` of `text` or `csv`. When used,
-`key` lists source column names. CSV outputs in the mapped profiles require a
-`mapping` with `version: "monet-fields/1"`, a `profile` and field definitions.
+## Test a candidate
 
-A [field definition](../src/monet_gui/report_mapping.py) maps a stable semantic
-`id` to an exact source `column`. Declare its `type` (string, integer, decimal
-or boolean), `unit`, `description`, `required` flag and `semantic_version`.
-Use `missing_tokens` for explicitly missing values. If a column is renamed
-without changing what it measures, keep the semantic ID and update the
-`column` and any affected `key` entries. The demand provider, for example,
-consumes `required_capacity_gbps` as a decimal in Gbps. A header rename can
-keep that ID and type if the values still represent the same capacity in Gbps.
-Check the mapping against real CSV headers and rows, including missing values
-and valid empty populations.
+Validate against [the JSON Schema](../../backend_contract.schema.json) with a
+Draft 2020-12 validator. Then check the installed GUI parser. With the GUI
+[installed from source](../packaging/README.md#run-from-source), pass the path
+to your candidate file:
 
-The [report reader](../src/monet_gui/application/result_reader.py) requires a
-readable, nonempty `summary.txt` for new runs. With the v0.3.0 profile it also
-checks structure for the eight mandatory top-level CSVs using their declared
-paths and mappings. The per-node device family is outside this completion
-check. A separate [scientific admission check](../src/monet_gui/application/normalized_reports.py)
-evaluates report interpretation and topology before data can contribute to
-plots. It applies release-specific v0.3.0 checks only when the recorded image,
-invocation, topology and report definitions establish the supported release
-context. Other runs can qualify through compatible report definitions and
-topology. Providers check consumed field types and units and can require a
-field semantic version. The mapping profile and semantic version strings describe
-meaning. An unfamiliar string alone does not reject a report whose
-interpretation is otherwise supported. Coordinate changes in scientific
-meaning with GUI maintainers.
-
-## Configure existing plot presentation
-
-Use the `presentation` object for the built-in plot ID. Supported settings
-include Gallery titles and descriptions, figure and axis labels, unit labels,
-legend labels, tooltips, details and grid visibility. Some plot types also
-accept population, percentage or density text. The
-[presentation validator](../src/monet_gui/plot_presentation_config.py) defines
-the accepted options and legend shapes for each plot. Preserve population
-definitions, the distinction between observed extrema and 1.5×IQR whiskers,
-and the distinction between density and observation counts.
-
-Keep labels consistent with the actual data. Changing a displayed unit does
-not convert values. A new report profile, resource format, field type,
-runtime path, scientific metric, unit conversion, population rule or plot type
-can require GUI implementation. The contract has no executable formulas or
-plugin mechanism. The [plot registry](../src/monet_gui/ui/plot_registry.py)
-defines the available plot types and their implementations.
-
-## Validate a revision
-
-Check the candidate against the repository JSON Schema using a Draft 2020-12
-validator and load it with the installed GUI parser. Startup uses the Python
-checks, including the topology binding requirement. From the checkout root
-with the GUI installed:
-
-```bash
-python -c "from pathlib import Path; from monet_gui.backend_contract import load_contract; c = load_contract(Path('backend_contract.json').resolve(), require_topology=True); print(c.revision)"
+```sh
+python -c "from pathlib import Path; import sys; from monet_gui.backend_contract import load_contract; print(load_contract(Path(sys.argv[1]).resolve(), require_topology=True).revision)" candidate.json
 ```
 
-The [parser](../src/monet_gui/backend_contract.py) checks supported versions,
-argument and resource bindings, output definitions and plot presentation. The
-revision is a hash of canonical JSON content. Whitespace or key order alone
-does not change it. Changing a description can trigger an update even if the
-backend release and Docker reference stay the same.
+For an unpublished candidate, use a disposable desktop account with its own
+settings and Documents folder. Open MONet GUI once to initialize its store,
+then close it and copy the candidate over the disposable account's
+`MONet GUI/contracts/active.json`. The store is under `LOCALAPPDATA`
+on Windows, `XDG_DATA_HOME` (usually `~/.local/share`) on Linux and
+`~/Library/Application Support` on macOS. Reopen the app and choose
+**Continue with Current Contract** if it offers the published revision.
+Check the image, the run's completion and report admission, and the affected
+map or plot. Copy an older run's entire folder into the test results directory
+to check reopening it. These checks complement the schema and parser checks
+by exercising the actual simulator and its data.
 
-Exercise the actual simulator, topology loading, saved-run compatibility and
-affected plots/exports with the intended GUI version. Passing the schema and
-parser checks establishes definition compatibility. CLI behavior, resource
-contents and scientific meaning need separate verification. The native
-artifact collector checks the v0.3.0 bootstrap catalog and bundle resources.
-Review those checks when intentionally changing the bundled catalog.
+## Recover from an incompatible update
 
-## Publish, update and roll back
+To withdraw the update, publish the last known compatible contract at the
+same endpoint. An installation that already activated the newer contract can
+choose **Update** when offered the restored contract. If startup or restart
+fails, use **Revert to Previous Backend** when available. That action needs the
+previous image to be present locally. If the stored contract itself is invalid,
+use the startup recovery action to back it up and restore the bundled
+configuration. Keep saved runs intact. Older runs can be reopened when their
+reports and topology are compatible with the selected contract. After rollback,
+runs from a newly added topology remain saved. Viewing them requires a contract
+with that topology.
 
-1. Make the tested image available at its pinned digest before publishing the
-   validated contract. The existing GUI fetches the root `backend_contract.json`
-   from the [official HTTPS endpoint](https://raw.githubusercontent.com/MirkoZETA/monet-rcsa-exercise-tool/master/backend_contract.json),
-   configured by `REMOTE_CONTRACT_SOURCE` in
-   [startup_check.py](../src/monet_gui/ui/startup_check.py). Serve the contract
-   directly as UTF-8 JSON, without redirects or compression, within the 1 MiB
-   limit. Clients validate it with their installed code.
-2. Detection runs in the background. It compares revisions and leaves the active
-   contract in use when retrieval or validation fails. A different valid revision
-   prompts the user to continue with the current contract or choose **Update**.
-   Update refetches the selected revision, checks or prepares its image, saves
-   the current contract as `previous.json`, atomically replaces `active.json`
-   and requests a restart. A changed candidate or active revision can require a
-   fresh check. See [contract detection](../src/monet_gui/application/contract_detection.py)
-   and [contract storage](../src/monet_gui/contract_storage.py).
-3. To restore the update channel, publish the last known compatible contract at
-   the same endpoint. An installation that already activated the newer revision
-   still needs an explicit update or local rollback. After a startup or restart
-   failure, **Revert to Previous Backend** is offered if a different, valid
-   previous contract is available. The previous image must be available locally
-   because rollback does not pull it. A successful rollback restores
-   `active.json` and requests restart while retaining `previous.json`.
+## Reference
 
-Test the update sequence with disposable application data before publishing.
-Check Continue, Update, failed image preparation, restart, and rollback. Also
-check invalid-file recovery. If the active file is invalid, startup offers to
-back up invalid files and recover from the bundled contract after checking its
-image. An invalid previous file can be archived explicitly to re-enable updates
-while the valid active contract stays in use.
+### CLI and topology bindings
 
-On first startup the GUI initializes `active.json` from the validated
-bootstrap. Upgrading the application keeps the stored active contract.
-The `MONet GUI/contracts` directory lives below `LOCALAPPDATA` on Windows,
-`XDG_DATA_HOME` (default `~/.local/share`) on Linux and
-`~/Library/Application Support` on macOS. Saved simulations live separately
-under Documents. Contract changes preserve saved files. A saved run still needs
-compatible report mappings and topology under the selected contract.
+The v0.3.0 and v0.3.1 contracts use seven positional arguments in order:
+network, route set, K, route ordering, bitrate set, spectrum allocation and
+output folder. The GUI supplies `/results/reports` as the `runtime_path`.
+Positional bindings use consecutive zero-based positions. Named `option`
+bindings follow positional arguments in option-name order and use separate
+arguments or `--option=value` as specified by `option_style`.
+
+Supported parameter types are `choice`, `integer`, `boolean`, `string`
+and `runtime_path`. Choice defaults use IDs. Booleans require
+`true_token` and `false_token`. A runtime path has no form control or
+default and requires an application-supplied value. Check integer and string
+bounds against the CLI and the form. See the [argument builder](../src/monet_gui/application/simulation_config.py).
+
+The GUI requires exactly one topology choice parameter with a valid default.
+The image digest identifies the topology cache. Maps are extracted from that
+image on first use. **More actions (⋯) → Retry Plot Resources** retries
+resource preparation. Saved runs store a topology ID or token, so verify their
+compatibility if either identity or graph data changes. Display labels can
+change independently.
+
+### Reports and plots
+
+Keep each output's `schema_version` consistent with the `result_profile`.
+Supported profiles are `monet-reports/0.2.1`, `monet-reports/mapped-1` and
+`monet-reports/0.3.0`. Use a stable output `id`, a safe relative `path`
+and `format` of `text` or `csv`. When used, `key` lists source column
+names. Mapped CSVs require a `mapping` with version `monet-fields/1`, a
+`profile` and field definitions. Specify each field's `id`, `column`,
+`type` (string, integer, decimal or boolean), `unit`, `description`,
+`required` flag and `semantic_version`. Use `missing_tokens` for explicitly
+missing values.
+
+New runs need a nonempty `summary.txt`. The v0.3.0 report profile also
+checks eight required top-level CSVs for completion. Scientific admission
+then checks report interpretation and topology before viewing or plotting.
+The GUI applies the release-specific v0.3.0 scientific rules only when the
+recorded image, invocation and topology establish that context. Other runs can
+pass compatible-field and report-period checks. Providers check types and
+units and can require a particular field semantic version. See the
+[report reader](../src/monet_gui/application/result_reader.py) and
+[scientific admission code](../src/monet_gui/application/normalized_reports.py).
+
+The `plots` section can adjust existing titles, axis and legend labels,
+tooltips, grid, and other supported presentation options. Keep labels aligned
+with units and populations, including the distinction between observed extrema
+and 1.5×IQR whiskers, and between density and counts. Use the
+[presentation validator](../src/monet_gui/plot_presentation_config.py) for
+supported options. New metrics, conversions and plot types require code.
+
+### Update transport and storage
+
+Serve the contract as UTF-8 JSON, without redirects or compression and within
+1 MiB. The GUI hashes canonical JSON to compare revisions. A descriptive edit
+can prompt an update, while whitespace and key order alone have no effect.
+If retrieval or validation fails, users keep using their active contract.
+
+**Update** fetches the selected revision again and prepares the pinned image.
+Only then does it save `previous.json`, replace `active.json` and request a
+restart. A candidate or active revision that changed during the prompt
+requires a fresh check. Rollback uses the locally available previous image
+and keeps the previous contract for recovery. If only the previous file is
+invalid, startup can archive that file while retaining the valid active
+contract. Saved runs live separately under Documents. See
+[contract detection](../src/monet_gui/application/contract_detection.py)
+and [contract storage](../src/monet_gui/contract_storage.py).

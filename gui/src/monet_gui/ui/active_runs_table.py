@@ -71,7 +71,6 @@ class ActiveRunsTable(QTableWidget):
         self.setSortingEnabled(False)
         self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        self.setMinimumHeight(80)
         self.setColumnWidth(0, 65)
         self.setColumnWidth(1, 90)
         self.setColumnWidth(2, 200)
