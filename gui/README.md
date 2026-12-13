@@ -1,6 +1,6 @@
 # MONet GUI
 
-Use MONet GUI v0.1.2 to explore how optical networks route traffic and allocate
+Use MONet GUI v0.1.3 to explore how optical networks route traffic and allocate
 spectrum. Students can run simulations and compare results. Instructors can
 follow the same steps to prepare a classroom exercise.
 
@@ -30,7 +30,7 @@ classroom computer, ask your instructor or IT team to set up Docker and the app.
    and available to your account. Ask your instructor or IT team for help with
    Linux setup if needed.
 2. **Download and open MONet GUI.** Choose the file for your computer under
-   **Assets** on the [MONet GUI v0.1.2 release page](https://github.com/MirkoZETA/monet-rcsa-exercise-tool/releases/tag/gui-v0.1.2).
+   **Assets** on the [MONet GUI v0.1.3 release page](https://github.com/MirkoZETA/monet-rcsa-exercise-tool/releases/tag/gui-v0.1.3).
    - **Windows** — Run the Setup file. If it offers to install the Microsoft
      prerequisite, follow the prompts. Open **MONet GUI** from the Start menu.
    - **Mac** — If unsure which package to choose, look for the chip or
@@ -129,7 +129,7 @@ You can reopen older runs whose reports and network map are compatible.
 ### Simulator updates and offline use
 
 The GUI integration was developed against backend v0.3.0 and also verified
-with v0.3.1. The v0.1.2 package starts with a bundled v0.3.1 contract when no active
+with v0.3.1. The v0.1.3 package starts with a bundled v0.3.1 contract when no active
 contract is saved. An existing installation uses its saved active contract.
 Compatible simulator updates can use the same GUI. Changes to the simulator
 interface or the meaning of its results may require a GUI update.
