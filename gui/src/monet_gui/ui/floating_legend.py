@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (
 )
 
 from monet_gui.ui.scientific_palette import ZERO_SPREAD_NOTE, ramp_colors
-from monet_gui.ui.theme import information_icon
+from monet_gui.ui.theme import BORDER, FOCUS, NAVY, RADIUS, SURFACE, information_icon
 
 
 class FloatingLegend(QFrame):
@@ -16,21 +16,21 @@ class FloatingLegend(QFrame):
         self.viewport = viewport
         self._expanded = False
         self._has_scale = False
+        self.scale_colors = ()
         self._mode = "topology"
         self._press_position = None
         self._reposition_pending = False
         self.setObjectName("floatingLegend")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName("Network legend; click or press Enter or Space to expand")
-        self.setStyleSheet("""
-            QFrame#floatingLegend {
-                background: #ffffff; border: 1px solid #c9d1d9; border-radius: 7px;
-                color: #263b50;
-            }
-            QFrame#floatingLegend:focus { border: 1px solid #3977a4; }
-            QFrame#floatingLegend QLabel { color: #263b50; background: #ffffff; }
+        self.setStyleSheet(f"""
+            QFrame#floatingLegend {{
+                background: {SURFACE}; border: 1px solid {BORDER}; border-radius: {RADIUS + 1}px;
+            }}
+            QFrame#floatingLegend:focus {{ border-color: {FOCUS}; }}
+            QFrame#floatingLegend QLabel {{ color: {NAVY}; background: {SURFACE}; }}
             QFrame#floatingLegend QScrollArea,
-            QFrame#floatingLegend QScrollArea QWidget { background: #ffffff; border: 0; }
+            QFrame#floatingLegend QScrollArea QWidget {{ background: {SURFACE}; border: 0; }}
         """)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 6)
@@ -140,6 +140,7 @@ class FloatingLegend(QFrame):
         self._mode = mode
         self._has_scale = has_scale
         samples = ramp_colors(mode, palette)
+        self.scale_colors = samples if has_scale else ()
         if samples:
             image = QImage(len(samples), 1, QImage.Format.Format_RGB32)
             for index, color in enumerate(samples):
@@ -154,6 +155,7 @@ class FloatingLegend(QFrame):
             self.ramp.setProperty("legendScaleToolTip", hint)
             self.expanded_ramp.setProperty("legendScaleToolTip", hint)
         self.title.setProperty("legendFullText", self.title.text())
+        self.compact_title.setProperty("legendFullText", compact_title)
         self.compact_title.setText(compact_title)
         self.compact_minimum.setText(minimum)
         self.compact_maximum.setText(maximum)
@@ -191,11 +193,9 @@ class FloatingLegend(QFrame):
         self.setAccessibleName("Network legend; click or press Enter or Space to "
                                + ("minimize" if self._expanded else "expand"))
         for widget in self.findChildren(QWidget):
-            detail = (widget.property("legendIdentityToolTip")
-                      or widget.property("legendScaleToolTip")
-                      or (widget.property("legendFullText") if widget is self.title else None))
-            scale_hint = widget.property("legendScaleToolTip")
-            widget.setToolTip(f"{detail}\n{tip}" if detail and (self._expanded or scale_hint) else tip)
+            detail = (widget.property("legendScaleToolTip") or widget.property("legendIdentityToolTip")
+                      or widget.property("legendFullText"))
+            widget.setToolTip(f"{detail}\n{tip}" if detail else tip)
         self.scroll.verticalScrollBar().setToolTip("Scroll legend explanation")
         self.reposition()
         self._schedule_reposition()
@@ -270,9 +270,16 @@ class FloatingLegend(QFrame):
         else:
             super().keyPressEvent(event)
 
+    def _viewport_margin(self):
+        return min(12, self.viewport.width() // 4, self.viewport.height() // 4)
+
+    def anchor(self):
+        margin = self._viewport_margin()
+        self.move(margin, max(0, self.viewport.height() - self.height() - margin))
+
     def reposition(self):
         width, height = self.viewport.width(), self.viewport.height()
-        margin = min(12, max(0, width // 4), max(0, height // 4))
+        margin = self._viewport_margin()
         card_width = min(330, max(1, width - 2 * margin))
         if self.width() != card_width:
             self.setFixedWidth(card_width)
@@ -311,10 +318,16 @@ class FloatingLegend(QFrame):
                 self.setFixedHeight(card_height)
                 self.layout().activate()
         else:
+            # QLabel's preferred height can omit wrapped lines inside the nested header.
+            margins = self.layout().contentsMargins()
+            label_width = max(1, card_width - margins.left() - margins.right()
+                              - self.compact_header.layout().spacing() - self.info.sizeHint().width())
+            self._fit_wrapped_text(self.compact_title, label_width, 3)
+            self.compact_title.setFixedHeight(self.compact_title.heightForWidth(label_width))
             self.setMinimumHeight(0)
             self.setMaximumHeight(16777215)
-            self.adjustSize()
-        self.move(margin, max(0, height - self.height() - margin))
+            self.resize(card_width, self.layout().sizeHint().height())
+        self.anchor()
 
     def _fit_wrapped_text(self, label, width, lines):
         full_text = label.property("legendFullText") or label.text()

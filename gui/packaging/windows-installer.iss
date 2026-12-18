@@ -7,7 +7,7 @@
 
 [Setup]
 AppId={{753BB013-997C-4CC3-9AE9-DAE656C8E4A2}
-AppName=MONet GUI
+AppName=MONet
 AppVersion={#GuiVersion}
 DefaultDirName={localappdata}\Programs\MONet GUI
 DisableDirPage=yes
@@ -18,6 +18,7 @@ ArchitecturesInstallIn64BitMode=x64os
 MinVersion=10.0.17763
 OutputBaseFilename=MONet-GUI-{#GuiVersion}-windows-x86_64-Setup
 UninstallDisplayIcon={app}\MONet-GUI.exe
+SetupIconFile=monet.ico
 Compression=lzma2
 SolidCompression=yes
 RestartApplications=no
@@ -29,9 +30,13 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "windows-installer-notices.txt"; DestDir: "{app}"; Flags: ignoreversion
 
+[InstallDelete]
+Type: files; Name: "{userprograms}\MONet GUI.lnk"; Check: FileExists(ExpandConstant('{app}\MONet-GUI.exe'))
+Type: files; Name: "{userdesktop}\MONet GUI.lnk"; Check: FileExists(ExpandConstant('{app}\MONet-GUI.exe'))
+
 [Icons]
-Name: "{userprograms}\MONet GUI"; Filename: "{app}\MONet-GUI.exe"; WorkingDir: "{app}"
-Name: "{userdesktop}\MONet GUI"; Filename: "{app}\MONet-GUI.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{userprograms}\MONet"; Filename: "{app}\MONet-GUI.exe"; WorkingDir: "{app}"
+Name: "{userdesktop}\MONet"; Filename: "{app}\MONet-GUI.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Code]
 const
@@ -64,7 +69,7 @@ end;
 procedure InitializeWizard;
 begin
   DownloadPage := CreateDownloadPage('Download Microsoft Visual C++ Redistributable',
-    'Setup needs the Microsoft x64 runtime to install MONet GUI.', nil);
+    'Setup needs the Microsoft x64 runtime to install MONet.', nil);
   DownloadPage.ShowBaseNameInsteadOfUrl := True;
 end;
 
@@ -115,10 +120,10 @@ begin
   if RuntimeReady then
     Exit;
   Result := 'Install Microsoft Visual C++ Redistributable x64 ' + RuntimeMinimum +
-    ' or later, then run MONet GUI Setup again. Official download: ' + RuntimeURL;
+    ' or later, then run MONet Setup again. Official download: ' + RuntimeURL;
   if WizardSilent then
     Exit;
-  if MsgBox('MONet GUI needs Microsoft Visual C++ Redistributable x64 ' +
+  if MsgBox('MONet needs Microsoft Visual C++ Redistributable x64 ' +
     RuntimeMinimum + ' or later. Download it directly from Microsoft and open Microsoft setup?',
     mbConfirmation, MB_YESNO or MB_DEFBUTTON2) <> IDYES then
     Exit;
@@ -159,7 +164,7 @@ begin
       1641, 3010:
         begin
           NeedsRestart := True;
-          Result := 'Microsoft setup requires a restart. Restart Windows, then run MONet GUI Setup again.';
+          Result := 'Microsoft setup requires a restart. Restart Windows, then run MONet Setup again.';
         end;
       1223, 1602, -2147023673, -2147023294:
         Result := 'Microsoft setup was cancelled or administrator permission was declined. ' + Result;

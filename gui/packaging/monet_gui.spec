@@ -18,6 +18,8 @@ a = Analysis(
     datas=[
         (str(root / 'backend_contract.json'), '.'),
         (str(root / 'backend_contract.schema.json'), '.'),
+        (str(root / 'gui/pyproject.toml'), '.'),
+        (str(root / 'gui/src/monet_gui/ui/monet-mark.svg'), 'monet_gui/ui'),
     ],
     hiddenimports=[
         'matplotlib.backends.backend_qtagg', 'matplotlib.backends.backend_agg',
@@ -53,5 +55,6 @@ exe = EXE(
     pyz, a.scripts, [], exclude_binaries=True, name=name,
     debug=False, bootloader_ignore_signals=False, strip=False, upx=False,
     console=console, contents_directory='_internal',
+    icon=str(root / 'gui/packaging/monet.ico'),
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name=name)

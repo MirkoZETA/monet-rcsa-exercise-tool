@@ -6,7 +6,6 @@ from decimal import Decimal
 from monet_gui.ui.scientific_rendering import gsnr_violin, style_violin, violin_fallback, PLOT_DEFINITIONS, style_lightpath_box, link_boxes
 from monet_gui.plot_presentation_config import resolve_presentation
 from monet_gui.ui.scientific_rendering import apply_presentation, axis_float
-from matplotlib.figure import Figure
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
@@ -14,7 +13,7 @@ from monet_gui.application.active_runs import ActiveRuns
 from monet_gui.application.lightpath_data import LightpathResults, LightpathRunSummary
 from monet_gui.ui.plot_refresh import excluded_details, labelled_notes
 from monet_gui.ui.plot_common import PlotNavigationToolbar, PlotStatus, run_legend_labels, run_display_labels, inspection_identity
-from monet_gui.ui.plot_presentation import ResponsivePlotCanvas
+from monet_gui.ui.plot_presentation import ResponsivePlotCanvas, live_plot_figure
 from monet_gui.ui.box_inspection import box_summary_hit, rendered_box_summary, statistical_details
 
 
@@ -50,7 +49,7 @@ class LightpathPlotPanel(QWidget):
         self._inspection_appearances = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 8)
-        self.figure = Figure(figsize=(8, 5), layout="constrained")
+        self.figure = live_plot_figure(figsize=(8, 5))
         self.canvas = ResponsivePlotCanvas(self.figure)
         self.toolbar = PlotNavigationToolbar(self.canvas, self)
         if self.kind in _BOX_INSPECTION:
@@ -174,7 +173,7 @@ class LightpathPlotPanel(QWidget):
         omitted = labelled_notes(self._omitted_notes, labels)
         if self._rendered_selection is None:
             details = excluded if selection.message else omitted + self._details(selection.runs, metric) + excluded
-            self.status_label.setText("; ".join(details))
+            self.status_label.setText("; ".join(details), warning=bool(details))
             return
         self._prepared = tuple(replace(item, label=labels[item.summary.run.directory]) for item in self._prepared)
         self._update_appearance(self._prepared)
@@ -195,16 +194,15 @@ class LightpathPlotPanel(QWidget):
         self.canvas.presentation.set_population_caption(axes,self.kind,self.presentation.population_text)
         apply_presentation(axes,self.presentation)
         labels = run_display_labels([item.summary for item in prepared], self.active_runs)
-        for item in prepared:
-            color = self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color)
+        colors = [self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color)
+                  for item in prepared]
+        for item, color in zip(prepared, colors, strict=True):
             artist = self._artists[item.summary.run.directory]
             if isinstance(artist, dict) and "boxes" in artist:
                 style_lightpath_box(artist, color)
             else:
                 style_violin(artist, color)
-        self.canvas.presentation.set_ticks(axes, labels)
-        for tick, item in zip(axes.get_xticklabels(), prepared, strict=True):
-            tick.set_color(self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color))
+        self.canvas.presentation.set_ticks(axes, labels, colors)
 
     def _details(self, runs, metric):
         details = []
@@ -247,7 +245,10 @@ class LightpathPlotPanel(QWidget):
                 statistical_details(self._artists[item.summary.run.directory], [item.label],
                                     metric=name, unit=unit, entities="lightpaths", include_definition=index == 0)
                 for index, item in enumerate(prepared))
-        self.status_label.setText(note + ("\n" + self.presentation.details_text if self.presentation.details_text else ""))
+        warning = bool(omitted or excluded or any(item.unplottable for item in prepared) or any(
+            self._detail_stats[summary.run.directory][3] for summary in selection.runs))
+        self.status_label.setText(note + ("\n" + self.presentation.details_text if self.presentation.details_text else ""),
+                                  warning=warning)
         self.status_label.setToolTip(self.presentation.tooltip_text if plot_type == "violin" else "")
 
     def _on_box_hover(self, event):
@@ -293,4 +294,4 @@ class LightpathPlotPanel(QWidget):
         self.toolbar.hide()
         self.message_label.setText(message)
         self.message_label.show()
-        self.status_label.setText("; ".join(details))
+        self.status_label.setText("; ".join(details), warning=bool(details))

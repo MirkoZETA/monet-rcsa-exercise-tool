@@ -52,7 +52,10 @@ class PlotRefreshCoordinator(QObject):
         # Metadata is a read-only JSON snapshot. Copying it also detects a caller
         # emitting changed after a relevant metadata edit, without touching CSVs.
         data = (bool(runs), tuple((run.directory, id(run), deepcopy(run.metadata))
-                                  for run in self.active_runs.visible_runs))
+                                  for run in self.active_runs.visible_runs),
+                tuple((id(run), self.active_runs.admission(run).detail)
+                      for run in runs if self.active_runs.appearance(run).visible
+                      and not self.active_runs.is_ready(run) and self.active_runs.admission(run) is not None))
         appearance = tuple((run.directory, self.active_runs.appearance(run).display_name,
                             self.active_runs.appearance(run).color) for run in runs)
         return data, appearance
@@ -123,6 +126,13 @@ class PlotRefreshCoordinator(QObject):
         if self._active is not None:
             self._timer.start(0)
 
+    def invalidate_panel(self, panel):
+        state = self._panels.get(panel)
+        if state is not None:
+            state.data = -1
+            if panel is self._active:
+                self._timer.start(0)
+
     def _tab_changed(self, _index):
         panel = self.tabs.currentWidget()
         self._active = panel if panel in self._panels else None
@@ -133,6 +143,10 @@ class PlotRefreshCoordinator(QObject):
         if self._active is not None:
             if not self.active_runs.recheck():
                 self._invalidate()
+            check_sources = getattr(self._active, 'sources_current', None)
+            if (check_sources is not None and self._panels[self._active].data == self.data_revision
+                    and not check_sources()):
+                self.invalidate_panel(self._active)
             self._update(self._active)
 
     def _update(self, panel):

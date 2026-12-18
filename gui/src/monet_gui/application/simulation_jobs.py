@@ -4,6 +4,8 @@ from copy import deepcopy
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
+import re
+from time import monotonic
 from types import MappingProxyType
 from typing import Mapping
 from uuid import uuid4
@@ -17,6 +19,26 @@ from monet_gui.application.simulation_config import build_simulator_arguments
 from monet_gui.application.simulator_runner import SimulatorRunner
 
 LOG_TAIL_LIMIT = 65536
+# CSI covers SGR, cursor and erase commands. OSC 8 delimits hyperlinks.
+_CSI = r"(?:\x1b\[|\x9b)[0-?]{0,128}[ -/]{0,16}"
+_OSC_LINK = r"(?:\x1b\]|\x9d)8;[^\x07\x1b\x9c\r\n]{0,2048}"
+_TERMINAL_FORMAT = re.compile(
+    rf"{_CSI}[@-~]|{_OSC_LINK}(?:\x07|\x1b\\|\x9c)"
+    rf"|(?P<partial>(?:{_CSI}|{_OSC_LINK}\x1b?|(?:\x1b\]|\x9d)8?|\x1b)\Z)"
+    rf"|(?:{_CSI}|{_OSC_LINK})(?=[\r\n\x1b\x9b\x9d])"
+)
+
+
+def strip_terminal_formatting(text: str) -> tuple[str, str]:
+    """Return display text and any incomplete sequence to carry to the next chunk."""
+    pending = ""
+
+    def remove(match):
+        nonlocal pending
+        pending = match["partial"] or ""
+        return ""
+
+    return _TERMINAL_FORMAT.sub(remove, text), pending
 
 
 def _now():
@@ -40,6 +62,15 @@ class SimulationJob:
     error: str | None = None
     log_tail: str = ''
     invalid_report: str | None = None
+    display_log_tail: str = ''
+    execution_started: float | None = None
+    execution_finished: float | None = None
+
+    def elapsed_seconds(self, now: float) -> int | None:
+        if self.execution_started is None:
+            return None
+        end = self.execution_finished if self.execution_finished is not None else now
+        return int(max(0, end - self.execution_started))
 
 
 class JobManager(QObject):
@@ -68,6 +99,8 @@ class JobManager(QObject):
         self._finalizing = set()
         self._queue = deque()
         self._contracts = {}
+        self._log_fragments = {}
+        self._last_log_stream = {}
 
     def _check_thread(self):
         if QThread.currentThread() != self.thread():
@@ -176,7 +209,8 @@ class JobManager(QObject):
     def _start(self, job_id):
         if job_id not in self._active or self._jobs[job_id].status != 'Queued':
             return
-        self._change(job_id, status='Running', phase='Preparation', started_at=_now())
+        self._change(job_id, status='Running', phase='Preparation', started_at=_now(),
+                     execution_started=monotonic())
         if self._jobs[job_id].status == 'Cancelling':
             self._contracts.pop(job_id)
             self._finish(job_id, False, 'Cancelled before preparation.', cancelled=True)
@@ -209,8 +243,22 @@ class JobManager(QObject):
         if not self._live(job_id):
             return
         chunk = text[-LOG_TAIL_LIMIT:]
-        tail = (self._jobs[job_id].log_tail+'['+stream+'] '+chunk)[-LOG_TAIL_LIMIT:]
-        self._change(job_id, log_tail=tail)
+        job = self._jobs[job_id]
+        tail = (job.log_tail + '[' + stream + '] ' + chunk)[-LOG_TAIL_LIMIT:]
+        # Sanitize before clipping or adding stream labels. Each stream has its
+        # own carry because stderr can arrive in the middle of a stdout escape.
+        key = job_id, stream
+        display, pending = strip_terminal_formatting(self._log_fragments.pop(key, '') + text)
+        if pending:
+            self._log_fragments[key] = pending
+        display_tail = job.display_log_tail
+        if display:
+            if self._last_log_stream.get(job_id) != stream:
+                separator = '\n' if display_tail and not display_tail.endswith('\n') else ''
+                display = f'{separator}[{stream}] {display}'
+                self._last_log_stream[job_id] = stream
+            display_tail = (display_tail + display)[-LOG_TAIL_LIMIT:]
+        self._change(job_id, log_tail=tail, display_log_tail=display_tail)
         self.job_log.emit(job_id, stream, chunk)
 
     def _finish(self, job_id, success, message, *, cancelled=False):
@@ -225,8 +273,11 @@ class JobManager(QObject):
         if success and saved is None:
             success = False
             message += ' | Saved result is not eligible for visualization.'
+        for stream in ('stdout', 'stderr'):
+            self._log_fragments.pop((job_id, stream), None)
+        self._last_log_stream.pop(job_id, None)
         job = self._change(job_id, status='Completed' if success else 'Cancelled' if cancelled else 'Failed',
-                           phase='Finished', finished_at=_now(), saved_result=saved,
+                           phase='Finished', finished_at=_now(), execution_finished=monotonic(), saved_result=saved,
                            message=message, error=None if success or cancelled else message,
                            invalid_report=getattr(runner, 'invalid_report', None) if not cancelled else None)
         self.job_finished.emit(job_id, job)

@@ -17,6 +17,8 @@ a = Analysis(
     datas=[
         (str(root / 'backend_contract.json'), '.'),
         (str(root / 'backend_contract.schema.json'), '.'),
+        (str(root / 'gui/pyproject.toml'), '.'),
+        (str(root / 'gui/src/monet_gui/ui/monet-mark.svg'), 'monet_gui/ui'),
     ],
     hiddenimports=[
         'matplotlib.backends.backend_qtagg', 'matplotlib.backends.backend_agg',

@@ -18,10 +18,10 @@ for your binaries. Verify the archive and package hashes against the release's
 `shasum -a 256 -c SHA256SUMS`. In PowerShell, compare the listed hashes with
 `(Get-FileHash -Algorithm SHA256 <file>).Hash.ToLowerInvariant()`.
 
-The bundled [reference source index](source-index.json) describes an earlier
-build. Use the release-specific index to identify the source, patches, notices
-and native components for your package. The compile-time `QT_VERSION_STR` and
-runtime `qVersion()` are separate version checks.
+The bundled [reference source index](source-index.json) is historical and
+describes the v0.1.0 build. Use the index supplied with your release for the
+matching source, patches, notices and native components. The compile-time
+`QT_VERSION_STR` and runtime `qVersion()` are separate version checks.
 
 For distribution, record the actual build commit, binary and report hashes,
 dependency lock files, Python version and build metadata. Supply the matching
@@ -32,12 +32,11 @@ archive corresponding to the distributed binary tied to its build revision.
 
 ## Identify the libraries in your package
 
-Use the artifact's `legal/manifest.json`, its native build and legal inventory
-reports, and the notices distributed with it. Match distributed files to the
+Use the package's `legal/manifest.json` and the notices and matching source
+materials supplied with your release. The inventory distinguishes installed
+tools from collected files. For distribution, also consult the native build
+and legal inventory reports and match the actual distributed files to the
 applicable license and exception texts, source, patches and build configuration.
-The native workflow can collect evidence with `upload_artifacts=false`, including
-`legal-inventory.json`, `build-metadata.json`, `release-gaps.json` and report
-hashes. The inventories distinguish installed tools from collected files.
 
 If a Linux library comes from a distribution package, use the exact source
 package and version, including the original tarball and distribution patches or
@@ -96,8 +95,9 @@ deviation from stock locks; do not falsely reuse the old artifact's hashes.
 
 ## Replace libraries in an existing bundle copy
 
-1. Copy the complete onedir folder or `.app`; retain the original. Read that
-   artifact's legal-inventory.json/native_libraries and build metadata. Locate its
+1. Copy the complete onedir folder or `.app`; retain the original. Read the
+   `native_libraries` section of `legal/manifest.json` and the release's build
+   information. Locate its
    QtCore, QtGui, QtWidgets and every dependent Qt library/plugin using their actual
    relative paths; aliases/symlinks are significant. Do not guess paths from a
    different platform's wheel.

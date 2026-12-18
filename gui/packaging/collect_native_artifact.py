@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import platform
+import plistlib
 import re
 import shutil
 import subprocess
@@ -265,7 +266,7 @@ def inspect_bundle(bundle,root,mac=False,*,system=None):
             or len(validated.choices('spectrum_allocation')) != 5
             or len(validated.choices('network')) != 8):
         raise RuntimeError('Unexpected production v0.3.1 catalog.')
-    required=['backend_contract.json','backend_contract.schema.json','matplotlibrc',
+    required=['backend_contract.json','backend_contract.schema.json','pyproject.toml','monet-mark.svg','matplotlibrc',
               {'darwin':'libqcocoa.dylib','win32':'qwindows.dll','linux':'libqxcb.so'}[system]]
     located={}
     for name in required:
@@ -276,6 +277,22 @@ def inspect_bundle(bundle,root,mac=False,*,system=None):
         raise RuntimeError('Bundled production contract differs.')
     if sha(located['backend_contract.schema.json'])!=sha(root/'backend_contract.schema.json'):
         raise RuntimeError('Bundled schema differs.')
+    for name, source in [('pyproject.toml', root/'gui/pyproject.toml'),
+                         ('monet-mark.svg', root/'gui/src/monet_gui/ui/monet-mark.svg')]:
+        if sha(located[name]) != sha(source):
+            raise RuntimeError(f'Bundled {name} differs.')
+    if system == 'darwin':
+        info = plistlib.loads((bundle/'Contents/Info.plist').read_bytes())
+        icon = bundle/'Contents/Resources/monet.icns'
+        version = tomllib.loads((root/'gui/pyproject.toml').read_text())['project']['version']
+        if (info.get('CFBundleDisplayName') != 'MONet'
+                or info.get('CFBundleName') != 'MONet'
+                or info.get('CFBundleVersion') != version
+                or info.get('CFBundleShortVersionString') != version
+                or info.get('CFBundleIconFile') != icon.name
+                or not icon.is_file() or sha(icon) != sha(root/'gui/packaging/monet.icns')):
+            raise RuntimeError('macOS bundle identity, version or icon differs.')
+        located[icon.name] = icon
     if any(bundle.rglob('fallback_manifest.json')) or any(bundle.rglob('resources/topologies/*.json')):
         raise RuntimeError('Backend topology data must not be bundled with the GUI.')
     inspect_notices(bundle, root)
@@ -381,10 +398,10 @@ def probe(executable,contract):
 def qualify_windows_installer(installer, bundle, notices, contract):
     if os.environ.get('GITHUB_ACTIONS') != 'true' or sys.platform != 'win32':
         raise RuntimeError('Installer qualification is restricted to disposable GitHub Windows runners.')
-    shortcuts = (Path(os.environ['APPDATA'])/'Microsoft/Windows/Start Menu/Programs/MONet GUI.lnk',
-                 Path.home()/'Desktop/MONet GUI.lnk')
+    shortcuts = (Path(os.environ['APPDATA'])/'Microsoft/Windows/Start Menu/Programs/MONet.lnk',
+                 Path.home()/'Desktop/MONet.lnk')
     if any(link.exists() for link in shortcuts):
-        raise RuntimeError('Refusing to overwrite an existing MONet GUI shortcut.')
+        raise RuntimeError('Refusing to overwrite an existing MONet shortcut.')
     expected = {p.relative_to(bundle).as_posix(): sha(p) for p in bundle.rglob('*') if p.is_file()}
     expected[notices.name] = sha(notices)
     with tempfile.TemporaryDirectory(prefix='monet-windows-install-') as temporary:
@@ -498,7 +515,7 @@ def main():
     if mac:
         subprocess.run(['codesign','--verify','--deep','--strict','--verbose=2',str(bundle)],check=True)
         info=subprocess.run(['codesign','-dv','--verbose=4',str(bundle)],capture_output=True,text=True,check=True)
-        signature={'status':'PASS','scope':'Development code signature only, not Developer ID/notarization','details':info.stderr}
+        signature={'status':'PASS','scope':'Ad-hoc code signature without Developer ID or notarization','details':info.stderr}
         arches=subprocess.check_output(['lipo','-archs',str(executable)],text=True).strip().split()
         if arches!=[args.arch]:raise RuntimeError(f'Unexpected binary architecture: {arches}')
         if not os.access(executable,os.X_OK):raise RuntimeError('App executable lacks executable permission.')
@@ -528,8 +545,8 @@ def main():
         'qt':QT_VERSION_STR,'qt_runtime':qVersion(),'pyqt':PYQT_VERSION_STR,'dependencies':sorted(f"{d.metadata['Name']}=={d.version}" for d in distributions()),
         'source_dirty':bool(subprocess.check_output(['git','status','--porcelain','--untracked-files=normal'],cwd=root,text=True).strip()),
         'dependency_locks':{p.name:sha(p) for p in (root/'gui/packaging').glob('requirements-*.lock')},
-        'packaging_inputs':{p.name:sha(p) for p in (root/'gui/packaging').iterdir() if p.suffix in ('.py','.spec','.ps1')},
-        'gui_version':gui_version,'legal_notice_integrity':'PASS','distribution_approval':legal['distribution_approval'],
+        'packaging_inputs':{p.name:sha(p) for p in (root/'gui/packaging').iterdir() if p.suffix in ('.py','.spec','.ps1','.ico','.icns')},
+        'gui_version':gui_version,'legal_notice_integrity':'PASS','distribution_scope':legal['distribution_scope'],
         'contract_sha256':sha(root/'backend_contract.json'),'backend':contract['backend'],'image':contract['docker']['image'],
         'artifact':archive.name if archive else None,'artifact_sha256':sha(archive) if archive else None,'resources':{k:str(p.relative_to(bundle)) for k,p in located.items()},
         'build':{'status':'PASS'},'frozen_startup':startup,'signature':signature,

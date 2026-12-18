@@ -18,6 +18,7 @@ from monet_gui.application.network_metrics import (
 )
 from monet_gui.application.topology import Topology
 from monet_gui.ui.scientific_palette import ZERO_SPREAD_NOTE
+from monet_gui.ui.theme import style_table_header
 
 
 DIFFERENCE_HELP = ("For numbers, subtract Baseline from Target at the displayed report period. A positive value means "
@@ -227,6 +228,7 @@ class TopologyInspector(QWidget):
         self.metric_table.setWordWrap(True)
         self.metric_table.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.metric_table.verticalHeader().hide()
+        style_table_header(self.metric_table.horizontalHeader())
         self.metric_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         self.metric_table.horizontalHeader().sectionResized.connect(self._resize_metric_rows)
         self.content_scroll.viewport().installEventFilter(self)

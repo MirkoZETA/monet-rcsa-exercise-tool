@@ -34,7 +34,7 @@ New choices, topology resources and equivalent CSV mappings generally work
 with the installed GUI. A new binding, report or resource format, field
 meaning or unit conversion may require a GUI update. Refresh the bundled
 bootstrap when fresh installations should start with the newer image before
-checking for updates. MONet GUI v0.1.3 bundles the published v0.3.1 contract,
+checking for updates. MONet GUI v0.2.0 bundles the published v0.3.1 contract,
 which added Lithuania (10 nodes) and USA (75 nodes) without changing the report
 mappings.
 
