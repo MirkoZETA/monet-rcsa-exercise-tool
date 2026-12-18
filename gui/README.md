@@ -1,6 +1,6 @@
 # MONet GUI
 
-Use MONet GUI v0.1.3 to explore how optical networks route traffic and allocate
+Use MONet v0.2.0 to explore how optical networks route traffic and allocate
 spectrum. Students can run simulations and compare results. Instructors can
 follow the same steps to prepare a classroom exercise.
 
@@ -29,10 +29,10 @@ classroom computer, ask your instructor or IT team to set up Docker and the app.
    [Docker Engine](https://docs.docker.com/engine/install/ubuntu/) is running
    and available to your account. Ask your instructor or IT team for help with
    Linux setup if needed.
-2. **Download and open MONet GUI.** Choose the file for your computer under
-   **Assets** on the [MONet GUI v0.1.3 release page](https://github.com/MirkoZETA/monet-rcsa-exercise-tool/releases/tag/gui-v0.1.3).
+2. **Download and open MONet.** Choose the file for your computer under
+   **Assets** on the [MONet GUI v0.2.0 release page](https://github.com/MirkoZETA/monet-rcsa-exercise-tool/releases/tag/gui-v0.2.0).
    - **Windows** — Run the Setup file. If it offers to install the Microsoft
-     prerequisite, follow the prompts. Open **MONet GUI** from the Start menu.
+     prerequisite, follow the prompts. Open **MONet** from the Start menu.
    - **Mac** — If unsure which package to choose, look for the chip or
      processor under **Apple menu → About This Mac**. Extract the ZIP and
      open **MONet-GUI.app**. Keep the app bundle intact.
@@ -51,6 +51,14 @@ classroom computer, ask your instructor or IT team to set up Docker and the app.
    choose **Single Run** and select that run. Hover over the map or click a
    node or link to see details.
 
+If the interface is too small, open **More actions (⋯) → Interface Size**
+and select 125%, 150%, 175% or 200% of your system's usual interface size.
+Close and reopen MONet to apply the choice. Select **System Default** and
+reopen MONet to return to the system's scaling.
+If the enlarged interface leaves too little room for the workspace controls
+on the primary screen, MONet resets this preference to **System Default** and
+reopens automatically. Your operating system's display scaling is preserved.
+
 ## Explore and compare results
 
 - **Network** lets you browse a **Topology**, inspect a **Single Run**,
@@ -60,19 +68,78 @@ classroom computer, ask your instructor or IT team to set up Docker and the app.
 - **Inspector** gives a quick summary when you select a node or link.
   Choose **Open Full Inspector** for topology properties or the report
   table. Hover over metric names and summaries for explanations.
-- **New Plot** opens the Gallery, with plots for utilization, demand, lightpaths
-  and signal quality. Hover over the data or open **Details** for units,
-  what was counted and why data may be missing. Use **Appearance** to
-  adjust the colors, grid and legend.
+- **New Plot** beside the visualization tabs opens the Gallery, with plots
+  for utilization, demand, lightpaths and signal quality. The action shows
+  a plus icon when the tab strip is crowded. Hover over the data or open
+  **Plot Info** for units, what was counted and why data may be missing.
+  Use **Style** to adjust the colors, grid and legend.
 - **Export** saves the active scientific plot as SVG, PDF or PNG with its
   current appearance. Choose a filename, folder and figure size.
+
+### Export the Network
+
+Open **Network**, choose a topology or show a result, and select **Export**.
+
+- **Full Network** fits the entire topology to the chosen size and keeps the
+  current mode, metric, colors and label setting. It saves SVG or PDF for
+  vector output, or PNG at your selected resolution. **Include Legend** adds
+  the scale and run information beside the map. If a long legend needs more
+  room, choose a larger Network Size.
+- **Current View** saves a PNG at the viewport's pixel dimensions. Pan or zoom
+  to frame the area, select a node or link for the Quick Inspector, and
+  expand the legend if you want its details in the image. Visible overlays
+  and selection highlighting appear as shown. The toolbar and the **Active
+  Simulations** dock stay outside the image.
+
+Enter a filename and choose a writable destination folder. If a file already
+has that name, the app adds a numeric suffix.
+
+### Build a custom plot
+
+Open **New Plot → Custom Plots → Create Custom Plot**. Choose a CSV report
+from the visible, validated simulations. Nested reports appear by their
+relative paths. **Preview Rows…** shows up to eight source rows from a
+selected simulation. Choose the exact CSV headers for the chart you want,
+enter a name, and choose **Save and Open**. You can also type a report-relative
+path and exact header names before loading simulations.
+
+- **Scatter** uses paired numeric values from each row. **Line** connects
+  them in the chosen order, including repeated X values. For both, you can
+  keep each pair or group by X to count rows, average Y, or sum Y.
+- **Bar** shows categories separately for each simulation. **None** draws
+  one bar per usable row. **Count**, **Mean**, and **Sum** group rows by
+  the exact X value. **Histogram** counts rows in shared bins, with
+  equal-width bins on the selected X scale. **Box Plot** shows a separate
+  distribution for each simulation.
+- Choose **All**, **Latest per run**, or **Specific period** when the CSV
+  contains `report_period`. **All** includes every period and record type.
+  Latest periods can differ between simulations. **Plot Info** shows which
+  records contributed, which rows were excluded, and why a run is missing.
+- For numeric axes, choose **Linear** or **Logarithmic**. Log axes require
+  positive plotted values. Titles and axis labels are optional. CSV
+  sources and choices determine the meaning of the plots. You are responsible
+  for interpreting them.
+
+Open a saved card to reopen its plot. Use the card’s **⋯** menu to edit or
+delete it. Closing a tab keeps its definition. Deleting the definition leaves
+the underlying reports and exported files in place. Select any category
+heading to expand or collapse it.
 
 ## Keep, reopen or stop a simulation
 
 Completed runs are saved automatically in `MONet GUI/results` inside your
-Documents folder. Use **Add Existing Run** to reopen one. When moving a run,
-keep its entire folder together. **Remove Selected** takes it out of the list
-and keeps its files on disk.
+Documents folder. Choose **Add Existing Run** in **Active Simulations** or
+**More actions (⋯)**. The newest runs appear first. Search by name, Run ID
+or parameter, or filter by network. Select a row to read its recorded
+parameters in **Run details**. Use Ctrl or Shift to select more than one
+run (Command or Shift on Mac). Filtering clears the selection of any row
+that disappears. Check the selected count before choosing **Add Selected**.
+
+When moving a run, keep its entire folder together. **Remove Selected**
+takes it out of the list and keeps its files on disk.
+To see the reports and logs, right-click a simulation row (or focus it and
+press Shift+F10) and choose **Open Simulation Folder**. The action is
+available when the run's folder exists.
 
 Double-click **Display Name** in **Active Simulations** to rename a run.
 Completed runs keep their names. If a name is already in use when you
@@ -82,8 +149,11 @@ and **View** selections also apply to the current session.
 To stop a queued or running simulation, select it, click **Cancel Selected**
 and confirm. Wait for cancellation to finish before closing the app. A forced
 exit can leave the simulation running in Docker. If cancellation ends with
-**Failed**, open **Simulation Diagnostics** to see what happened. Partial
-reports and logs are kept for troubleshooting.
+**Failed**, open **More actions (⋯) → Simulation Diagnostics** to see what
+happened. Select a simulation to see its current phase, elapsed time and
+recent output. Execution time starts when the job leaves the queue and
+includes preparation and finalization. Partial reports and logs are kept
+for troubleshooting.
 
 ### When View is unavailable
 
@@ -113,7 +183,7 @@ You can reopen older runs whose reports and network map are compatible.
   was on Windows 11. If the app can't find Docker after installation, try
   restarting Windows Explorer. Setup can download the Microsoft Visual C++
   Redistributable x64 (14.52.37025.0 or later) if needed. Follow Microsoft's
-  prompts. If asked to restart, run MONet GUI Setup again after the restart.
+  prompts. If asked to restart, run MONet Setup again after the restart.
   For offline setup, install the prerequisite first. Use Windows Settings
   to uninstall the app. Your settings, simulations and exports are kept.
   [Microsoft x64 Redistributable](https://aka.ms/vc14/vc_redist.x64.exe)
@@ -128,9 +198,8 @@ You can reopen older runs whose reports and network map are compatible.
 
 ### Simulator updates and offline use
 
-The GUI integration was developed against backend v0.3.0 and also verified
-with v0.3.1. The v0.1.3 package starts with a bundled v0.3.1 contract when no active
-contract is saved. An existing installation uses its saved active contract.
+MONet v0.2.0 starts with the bundled v0.3.1 simulator contract on a fresh
+installation. Existing installations use their saved active contract.
 Compatible simulator updates can use the same GUI. Changes to the simulator
 interface or the meaning of its results may require a GUI update.
 

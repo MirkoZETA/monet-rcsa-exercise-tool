@@ -1,10 +1,11 @@
 {
+  "reference_scope": "Historical MONet GUI v0.1.0 source reference. The entries and archive verification records describe the earlier build identified below. For the matching application and dependency sources, patches, build configuration and notices for a distributed package, use its release-specific source index and checksums.",
   "application": {
     "commit": "a649ae51db9d72f2380c7428a73456d86e60dfb2",
     "repository": "https://github.com/MirkoZETA/monet-rcsa-exercise-tool",
     "file": "MONet-GUI-0.1.0-a649ae51db9d-source.tar.gz",
     "sha256": "49bd9eb3b024aa3d3fb0c37b71b819e3698d08d5394d0d9ce9266e73203ac686",
-    "scope": "Exact published GUI/build inputs at the passing run; excludes backend datasets and private materials. Pending release-preparation changes must be delivered separately or rebased onto final release source."
+    "scope": "GUI and build inputs at the recorded reference revision, excluding backend datasets and private materials."
   },
   "sources": [
     {
@@ -16,7 +17,7 @@
       "metadata_url": "https://pypi.org/pypi/altgraph/0.17.5/json",
       "bytes": 48428,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "contourpy",
@@ -27,7 +28,7 @@
       "metadata_url": "https://pypi.org/pypi/contourpy/1.4.0/json",
       "bytes": 13323726,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "cycler",
@@ -38,7 +39,7 @@
       "metadata_url": "https://pypi.org/pypi/cycler/0.12.1/json",
       "bytes": 7615,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "fonttools",
@@ -49,7 +50,7 @@
       "metadata_url": "https://pypi.org/pypi/fonttools/4.69.1/json",
       "bytes": 3958958,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "kiwisolver",
@@ -60,7 +61,7 @@
       "metadata_url": "https://pypi.org/pypi/kiwisolver/1.5.1/json",
       "bytes": 104395,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "matplotlib",
@@ -71,7 +72,7 @@
       "metadata_url": "https://pypi.org/pypi/matplotlib/3.11.2/json",
       "bytes": 32660610,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "numpy",
@@ -82,7 +83,7 @@
       "metadata_url": "https://pypi.org/pypi/numpy/2.5.4/json",
       "bytes": 20866315,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "packaging",
@@ -93,7 +94,7 @@
       "metadata_url": "https://pypi.org/pypi/packaging/26.4/json",
       "bytes": 355877,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "pillow",
@@ -104,7 +105,7 @@
       "metadata_url": "https://pypi.org/pypi/pillow/13.0.0/json",
       "bytes": 47058631,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "pyinstaller",
@@ -115,7 +116,7 @@
       "metadata_url": "https://pypi.org/pypi/pyinstaller/6.22.3/json",
       "bytes": 4437180,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "pyinstaller-hooks-contrib",
@@ -126,7 +127,7 @@
       "metadata_url": "https://pypi.org/pypi/pyinstaller-hooks-contrib/2026.10/json",
       "bytes": 181831,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "pyparsing",
@@ -137,7 +138,7 @@
       "metadata_url": "https://pypi.org/pypi/pyparsing/3.3.3/json",
       "bytes": 1050487,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "PyQt6",
@@ -148,7 +149,7 @@
       "metadata_url": "https://pypi.org/pypi/PyQt6/6.12.0/json",
       "bytes": 1106528,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "PyQt6-Qt6",
@@ -166,7 +167,7 @@
       "metadata_url": "https://pypi.org/pypi/PyQt6_sip/13.13.1/json",
       "bytes": 95283,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "python-dateutil",
@@ -177,7 +178,7 @@
       "metadata_url": "https://pypi.org/pypi/python-dateutil/4.0.0/json",
       "bytes": 250419,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "setuptools",
@@ -188,7 +189,7 @@
       "metadata_url": "https://pypi.org/pypi/setuptools/84.2.1/json",
       "bytes": 1230289,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "tzdata",
@@ -199,7 +200,7 @@
       "metadata_url": "https://pypi.org/pypi/tzdata/2026.6/json",
       "bytes": 201017,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "wheel",
@@ -210,7 +211,7 @@
       "metadata_url": "https://pypi.org/pypi/wheel/0.48.0/json",
       "bytes": 66471,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "macholib",
@@ -221,7 +222,7 @@
       "metadata_url": "https://pypi.org/pypi/macholib/1.16.4/json",
       "bytes": 59427,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "pefile",
@@ -232,7 +233,7 @@
       "metadata_url": "https://pypi.org/pypi/pefile/2024.8.26/json",
       "bytes": 76008,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "pywin32-ctypes",
@@ -243,7 +244,7 @@
       "metadata_url": "https://pypi.org/pypi/pywin32-ctypes/0.2.3/json",
       "bytes": 29471,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned build-environment source candidate; installed does not prove shipped. Reconcile inventories before treating as covered corresponding source."
+      "scope": "Source archive for a package pinned in the reference build environment. Match actual collected components to the applicable corresponding source."
     },
     {
       "name": "Qt",
@@ -254,7 +255,7 @@
       "checksum_url": "https://download.qt.io/official_releases/qt/6.12/6.12.1/single/qt-everywhere-src-6.12.1.tar.xz.sha256",
       "bytes": 444372928,
       "status": "ARCHIVE VERIFIED",
-      "scope": "Upstream Qt source, including bundled third-party source. Wheel vendor build settings/patches and system-library provenance still unverified."
+      "scope": "Upstream Qt source, including bundled third-party source. Exact wheel-vendor build settings, patches and system-library provenance are not established by this archive."
     },
     {
       "name": "sip",
@@ -264,7 +265,7 @@
       "url": "https://files.pythonhosted.org/packages/cd/65/6bfe13637ee9adfc07c4ee8501aa3e4e2f0555e6163a6cba80f70698a0a0/sip-6.17.3.tar.gz",
       "metadata_url": "https://pypi.org/pypi/sip/json",
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned supporting PyQt source-rebuild tool; not evidence of wheel-vendor tool versions and not an application runtime addition."
+      "scope": "Supporting tool for rebuilding PyQt from source. Wheel-vendor tool versions and runtime inclusion are not established by this record."
     },
     {
       "name": "PyQt-builder",
@@ -274,7 +275,7 @@
       "url": "https://files.pythonhosted.org/packages/b3/e7/f80f910dc39d8f87fd567ac22bc0921ed1c8950c4e898c2f6b3868f2c4c9/pyqt_builder-1.21.0.tar.gz",
       "metadata_url": "https://pypi.org/pypi/PyQt-builder/json",
       "status": "ARCHIVE VERIFIED",
-      "scope": "Pinned supporting PyQt source-rebuild tool; not evidence of wheel-vendor tool versions and not an application runtime addition."
+      "scope": "Supporting tool for rebuilding PyQt from source. Wheel-vendor tool versions and runtime inclusion are not established by this record."
     },
     {
       "name": "CPython",
@@ -283,7 +284,7 @@
       "sha256": "07ab697474595e06f06647417d3c7fa97ded07afc1a7e4454c5639919b46eaea",
       "url": "https://www.python.org/ftp/python/3.12.10/Python-3.12.10.tar.xz",
       "status": "ARCHIVE VERIFIED FROM OFFICIAL HTTPS",
-      "scope": "Interpreter source corresponding to CI reported version; actions/python-versions/installer patches and exact build configuration still need review.",
+      "scope": "Upstream interpreter source for the version reported by the reference build. Identify applicable distributor patches, installer inputs and exact build configuration for the distributed interpreter.",
       "publisher_digest_matches": true
     },
     {
@@ -293,16 +294,15 @@
       "sha256": "b5796915dc45ff745cfb4e990a7e7c93d6f546328a102ce31448d69ebc37575c",
       "url": "https://www.python.org/ftp/python/3.12.16/Python-3.12.16.tar.xz",
       "status": "ARCHIVE VERIFIED FROM OFFICIAL HTTPS",
-      "scope": "Interpreter source corresponding to CI reported version; actions/python-versions/installer patches and exact build configuration still need review.",
+      "scope": "Upstream interpreter source for the version reported by the reference build. Identify applicable distributor patches, installer inputs and exact build configuration for the distributed interpreter.",
       "publisher_digest_matches": true
     }
   ],
-  "actual_platform_inventories_available": false,
-  "distribution_approval": "NOT GRANTED",
-  "pending": [
-    "Reconcile every shipped native component against report-only CI inventories.",
-    "Obtain wheel-vendor Qt patches/build configuration and matching embedded third-party sources.",
-    "Perform actual native replacement/rebuild tests."
+  "reference_platform_inventories": "Actual platform inventories were unavailable when this historical reference was prepared.",
+  "matching_package_requirements": [
+    "Match every distributed native component to the applicable notices and corresponding source using the actual package inventory.",
+    "Identify the applicable wheel-vendor Qt patches, build configuration and embedded third-party sources.",
+    "Verify the applicable native library replacement or rebuild route for the distributed package."
   ],
   "pyqt_source_build_requirements": "# Specify the build system for the project.\n[build-system]\nrequires = [\"sip >=6.17, <7\", \"PyQt-builder >=1.20, <2\"]\nbuild-backend = \"sipbuild.api\"\n\n[project]\nname = \"PyQt6\"\nversion = \"6.12.0\"\ndescription = \"Python bindings for the Qt cross platform application toolkit\"\nreadme = \"README.md\"\nurls.homepage = \"https://www.riverbankcomputing.com/software/pyqt/\"\ndependencies = []\nrequires-python = \">=3.10\"\nlicense = \"GPL-3.0-only\"\nlicense-files = [\"LICENSE\"]\n\n[[project.authors]]\nname = \"Riverbank Computing Limited\"\nemail = \"info@riverbankcomputing.com\"\n",
   "CI_logs_sha256": "963b4b37092881b72eb4235a3c18cafc9ec85947ca3c3a45e1e9a970008fae18",

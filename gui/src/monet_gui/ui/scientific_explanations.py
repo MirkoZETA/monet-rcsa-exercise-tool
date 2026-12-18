@@ -1,4 +1,5 @@
 """Presentation-only explanations for the two violins and demand percentage box."""
+from matplotlib.font_manager import FontProperties
 from matplotlib.legend_handler import HandlerBase, HandlerLine2D
 from matplotlib.lines import Line2D
 from matplotlib.path import Path
@@ -45,6 +46,13 @@ class ViolinPlotLegend:
         self.density_caption = None
 
     def apply(self, width, renderer, *, visible=True):
+        density_text = self.density_text
+        if self.density and '\n' in density_text:
+            compact_text = ' '.join(density_text.splitlines())
+            text_width = renderer.get_text_width_height_descent(
+                compact_text, FontProperties(size='small'), ismath=False)[0]
+            if text_width <= width - 90:
+                density_text = compact_text
         if not visible:
             if self.density and self.density_caption is None:
                 self.density_caption = self.axes.annotate('', (.5, 1.01), xycoords='axes fraction',
@@ -53,7 +61,7 @@ class ViolinPlotLegend:
             if self.density_caption is not None:
                 self.density_caption.set_visible(self.density)
                 if self.density:
-                    self.density_caption.set_text(self.density_text)
+                    self.density_caption.set_text(density_text)
                     height = self.density_caption.get_window_extent(renderer).height
             self.axes.set_title(self.axes.get_title(), pad=6 + height * 72 / self.axes.figure.dpi)
             return
@@ -74,13 +82,13 @@ class ViolinPlotLegend:
             self.artist = self.axes.legend(handles,labels,
                 handler_map={_Density:_DensityHandler(),_Extrema:_ExtremaHandler(),Line2D:HandlerLine2D(numpoints=1)},
                 loc='lower center',bbox_to_anchor=(.5,1),ncol=columns,fontsize='small',frameon=False,
-                title=self.density_text if self.density else None,title_fontsize='small',
+                title=density_text if self.density else None,title_fontsize='small',
                 handlelength=1.6,columnspacing=1.2,handletextpad=.5,borderaxespad=.4)
             self.columns = columns
         for artist, text in zip(self.artist.get_texts(), labels, strict=True):artist.set_text(text)
-        if self.density:self.artist.set_title(self.density_text, prop={'size':'small'})
+        if self.density:self.artist.set_title(density_text, prop={'size':'small'})
         height = self.artist.get_window_extent(renderer).height * 72 / self.axes.figure.dpi
-        self.axes.set_title(self.axes.get_title(),pad=height+20)
+        self.axes.set_title(self.axes.get_title(), pad=height + 8)
 
 
 BITRATE_INTERVAL_LABELS = ('[100, 200) Gbps', '[200, 350) Gbps',

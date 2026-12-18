@@ -3,7 +3,6 @@
 from monet_gui.ui.scientific_rendering import link_boxes, style_link_box
 from monet_gui.plot_presentation_config import resolve_presentation
 from monet_gui.ui.scientific_rendering import apply_presentation
-from matplotlib.figure import Figure
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
@@ -11,7 +10,7 @@ from monet_gui.application.active_runs import ActiveRuns
 from monet_gui.application.plot_data import LinkUtilizationData
 from monet_gui.ui.plot_refresh import excluded_details
 from monet_gui.ui.plot_common import PlotNavigationToolbar, PlotStatus, run_legend_labels, run_display_labels, inspection_identity
-from monet_gui.ui.plot_presentation import ResponsivePlotCanvas
+from monet_gui.ui.plot_presentation import ResponsivePlotCanvas, live_plot_figure
 from monet_gui.ui.box_inspection import box_summary_hit, rendered_box_summary, statistical_details
 
 
@@ -29,7 +28,7 @@ class LinkUtilizationBoxPanel(QWidget):
         self._inspection_appearances = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 8)
-        self.figure = Figure(figsize=(8, 5), layout="constrained")
+        self.figure = live_plot_figure(figsize=(8, 5))
         self.canvas = ResponsivePlotCanvas(self.figure)
         self.toolbar = PlotNavigationToolbar(self.canvas, self)
         self.canvas.mpl_connect("motion_notify_event", self._on_hover)
@@ -111,15 +110,14 @@ class LinkUtilizationBoxPanel(QWidget):
         axes = self.figure.axes[0]
         self.canvas.presentation.set_box_legend(axes,self.presentation.legend_labels)
         apply_presentation(axes,self.presentation)
-        for index, (series, _) in enumerate(included):
-            color = self.canvas.appearance.series_color(self.active_runs.appearance(series.run).color)
+        colors = [self.canvas.appearance.series_color(self.active_runs.appearance(series.run).color)
+                  for series, _ in included]
+        for index, color in enumerate(colors):
             style_link_box(self.box_artists, index, color)
         labels = run_display_labels([series for series, _ in included], self.active_runs)
         if set_ticks:
             axes.set_xticks(range(1, len(included) + 1), labels)
-        self.canvas.presentation.set_ticks(axes, labels)
-        for tick, (series, _) in zip(axes.get_xticklabels(), included, strict=True):
-            tick.set_color(self.canvas.appearance.series_color(self.active_runs.appearance(series.run).color))
+        self.canvas.presentation.set_ticks(axes, labels, colors)
 
     def _update_status(self, result, included, omitted, excluded):
         counts = [f"{label}: n={self._observation_counts[series.run.directory]}"
@@ -133,7 +131,9 @@ class LinkUtilizationBoxPanel(QWidget):
             note += " Excluded: " + "; ".join(excluded)
         note += "\n" + statistical_details(self.box_artists, [label for _, label in included],
                                             unit=self.presentation.unit)
-        self.status_label.setText(note + ("\n" + self.presentation.details_text if self.presentation.details_text else ""))
+        warning = bool(omitted or excluded)
+        self.status_label.setText(note + ("\n" + self.presentation.details_text if self.presentation.details_text else ""),
+                                  warning=warning)
 
     def refresh_appearance(self):
         self.canvas.clear_hover_tooltip()
@@ -142,7 +142,7 @@ class LinkUtilizationBoxPanel(QWidget):
             return
         excluded = excluded_details(result, self.active_runs)
         if result.message:
-            self.status_label.setText("; ".join(excluded))
+            self.status_label.setText("; ".join(excluded), warning=bool(excluded))
             return
         labels = run_legend_labels(result.series, self.active_runs)
         included, omitted = [], []
@@ -153,7 +153,7 @@ class LinkUtilizationBoxPanel(QWidget):
             else:
                 omitted.append(f"{label}: {count} valid link(s); at least 2 needed")
         if self.box_artists is None:
-            self.status_label.setText("; ".join(excluded + omitted))
+            self.status_label.setText("; ".join(excluded + omitted), warning=bool(excluded + omitted))
             return
         self._update_appearance(included, set_ticks=False)
         apply_presentation(self.figure.axes[0], self.presentation)
@@ -197,4 +197,4 @@ class LinkUtilizationBoxPanel(QWidget):
         self.toolbar.hide()
         self.message_label.setText(message)
         self.message_label.show()
-        self.status_label.setText("; ".join(reasons))
+        self.status_label.setText("; ".join(reasons), warning=bool(reasons))

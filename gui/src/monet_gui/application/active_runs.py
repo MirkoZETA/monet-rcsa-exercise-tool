@@ -31,7 +31,6 @@ class _AdmissionWorker(QThread):
         self.contract = contract
         self.resolver = resolver
         self.result = ScientificAdmission('Validation Deferred', 'Scientific validation did not complete.')
-        app.aboutToQuit.connect(self.wait)
 
     def run(self):
         try:
@@ -64,6 +63,9 @@ class ActiveRuns(QObject):
         self._notify = QTimer(self)
         self._notify.setSingleShot(True)
         self._notify.timeout.connect(self.changed.emit)
+        app = QCoreApplication.instance()
+        if app is not None:
+            app.aboutToQuit.connect(self.close_admission)
 
     def configure_admission(self, contract, resolver):
         self._contract = contract
@@ -97,6 +99,14 @@ class ActiveRuns(QObject):
         data.check_current(run)
         if self._resolver.cached(data.topology_id) is not data.topology:
             raise ResultReadError('The verified topology changed.')
+
+    def check_current(self, run):
+        """Check a contributing snapshot without changing workspace admission."""
+        data = self.scientific_data(run)
+        if data is None:
+            run.check_current(reports=True)
+        else:
+            self._check_current(run, data)
 
     def recheck(self, runs=None):
         """Invalidate changed snapshots at interaction boundaries. Coalesce UI updates."""
@@ -174,13 +184,21 @@ class ActiveRuns(QObject):
         if changed:
             self.changed.emit()
 
+    @pyqtSlot()
     def close_admission(self):
+        if self._closed:
+            return
         self._closed = True
         self._dispatch.stop()
         self._notify.stop()
         self._queue.clear()
-        if self._worker is not None:
-            self._worker.requestInterruption()
+        self._requests.clear()
+        worker = self._worker
+        if worker is not None:
+            # This slot owns shutdown for the current worker. A per-worker
+            # aboutToQuit callback can outlive that worker's C++ object.
+            worker.requestInterruption()
+            worker.wait()
 
     def appearance(self, run: SavedRun) -> RunAppearance:
         """Read-only session state. Use setters to update it and notify views."""

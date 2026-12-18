@@ -3,10 +3,10 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from PyQt6.QtCore import QSettings, QSignalBlocker, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QRectF, QSettings, QSignalBlocker, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (
-    QButtonGroup, QComboBox, QFrame, QHBoxLayout, QLabel, QPushButton,
+    QButtonGroup, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
     QSizePolicy, QSplitter, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -18,7 +18,8 @@ from monet_gui.application.network_metrics import (
     metric_differences, metric_spreads, normalize_metric,
 )
 from monet_gui.ui.topology_load_worker import TopologyLoadWorker
-from monet_gui.ui.theme import SelectionComboBox
+from monet_gui.ui.theme import (BORDER, FOCUS, HOVER, NAVY, RADIUS, SURFACE,
+                               SelectionComboBox, style_button, style_form_fields, style_text)
 from monet_gui.application.topology_resources import TopologyPending
 from monet_gui.application.topology import TopologyError
 from monet_gui.application.topology_resolver import TopologyResolver
@@ -32,6 +33,9 @@ from monet_gui.ui.network_view import NetworkView
 from monet_gui.ui.topology_inspector import (
     DIFFERENCE_HELP, PERIOD_HELP, SPREAD_HELP, TopologyInspector, educational_tooltip, metric_presentation,
 )
+
+TOPOLOGY_LEGEND_NOTE = ("Nodes mark topology sites; arrows show each directed link. "
+                        "Reverse and parallel links remain separate.")
 
 
 @dataclass(frozen=True)
@@ -49,7 +53,7 @@ def _eye_icon(visible: bool) -> QIcon:
     eye.cubicTo(7, 5, 17, 5, 21.5, 12)
     eye.cubicTo(17, 19, 7, 19, 2.5, 12)
     icon = QIcon()
-    for scale in (1, 2):
+    for scale in (1, 2, 3, 4):
         pixmap = QPixmap(24 * scale, 24 * scale)
         pixmap.setDevicePixelRatio(scale)
         pixmap.fill(Qt.GlobalColor.transparent)
@@ -68,11 +72,14 @@ def _eye_icon(visible: bool) -> QIcon:
 
 class NetworkPanel(QWidget):
     configuration_changed = pyqtSignal()
+    export_availability_changed = pyqtSignal()
 
     def __init__(self, active_runs: ActiveRuns, parent=None, *, contract=None, settings=None):
         super().__init__(parent)
         self.active_runs = active_runs
         self._state = NetworkModeState()
+        self._rendered_runs = None
+        self._export_revision = 0
         self.settings = settings if settings is not None else QSettings("MONet", "MONet GUI")
         self._palette_selectors = {}
         self._sequential_values = None
@@ -96,66 +103,58 @@ class NetworkPanel(QWidget):
         # Each visualization tab owns its controls above its own content.
         self.toolbar = QWidget(self)
         self.toolbar.setObjectName("networkToolbar")
-        self.toolbar.setStyleSheet("""
-            QWidget#networkToolbar { background: #ffffff; }
-            QFrame#modeSegments { background: #ffffff; border: 1px solid #b9c7d2;
-                border-radius: 6px; }
-            QFrame#modeSegments QPushButton { background: #ffffff; color: #344a5d;
-                border: 0; border-right: 1px solid #dce4eb; border-radius: 0;
-                padding: 5px 10px; min-height: 20px; }
-            QFrame#modeSegments QPushButton#lastMode { border-right: 0; }
-            QFrame#modeSegments QPushButton:hover:!checked { background: #edf3f8; }
-            QFrame#modeSegments QPushButton:checked { background: #dcebf5;
-                color: #1d527b; font-weight: 600; }
-            QFrame#modeSegments QPushButton:focus { border: 2px solid #3977a4; }
-            QToolButton#showLabelsButton, QPushButton#fitNetworkButton {
-                background: #ffffff; color: #263b50; border: 1px solid #b9c7d2;
-                border-radius: 5px; padding: 4px 8px; min-height: 22px; }
-            QToolButton#showLabelsButton:hover, QPushButton#fitNetworkButton:hover {
-                background: #edf3f8; }
-            QToolButton#showLabelsButton:checked { background: #dcebf5;
-                border-color: #6596ba; }
-            QToolButton#showLabelsButton:focus, QPushButton#fitNetworkButton:focus {
-                border: 2px solid #3977a4; }
+        self.toolbar.setStyleSheet(f"""
+            QWidget#networkToolbar {{ background: {SURFACE}; }}
+            QFrame#modeSegments {{ background: {HOVER}; border: 1px solid {BORDER};
+                border-radius: {RADIUS + 2}px; }}
+            QFrame#modeSegments QPushButton {{ background: transparent; color: {NAVY};
+                border: 2px solid transparent; border-radius: {RADIUS}px;
+                padding: 3px 10px; min-height: 18px; font-weight: 600; }}
+            QFrame#modeSegments QPushButton:hover:!checked {{ background: #e3edf6; }}
+            QFrame#modeSegments QPushButton:checked {{ background: {SURFACE}; border-color: #97b6d0;
+                color: {FOCUS}; }}
+            QFrame#modeSegments QPushButton:checked:hover {{ background: #f5faff; }}
+            QFrame#modeSegments QPushButton:pressed {{ background: #d3e4f2; }}
+            QFrame#modeSegments QPushButton:focus {{ border-color: {FOCUS}; }}
         """)
-        toolbar_layout = QVBoxLayout(self.toolbar)
-        toolbar_layout.setContentsMargins(12, 8, 12, 6)
-        toolbar_layout.setSpacing(5)
-        bar = QHBoxLayout()
-        bar.setSpacing(7)
-        toolbar_layout.addLayout(bar)
+        self.toolbar_layout = bar = QGridLayout(self.toolbar)
+        bar.setContentsMargins(12, 7, 12, 7)
+        bar.setHorizontalSpacing(8)
+        bar.setVerticalSpacing(5)
+        bar.setColumnStretch(1, 1)
         self.mode_group = QButtonGroup(self)
         self.mode_group.setExclusive(True)
         self.mode_buttons = {}
         self.mode_segments = QFrame(self.toolbar)
         self.mode_segments.setObjectName("modeSegments")
+        self.mode_segments.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         segment_layout = QHBoxLayout(self.mode_segments)
-        segment_layout.setContentsMargins(1, 1, 1, 1)
-        segment_layout.setSpacing(0)
+        segment_layout.setContentsMargins(2, 2, 2, 2)
+        segment_layout.setSpacing(1)
         for mode, text in (("topology", "Topology"), ("single", "Single Run"),
                            ("compare", "Compare"), ("multi", "Multi-Run")):
             button = QPushButton(text, self.mode_segments)
             button.setCheckable(True)
             button.setProperty("mode", mode)
-            if mode == "multi":
-                button.setObjectName("lastMode")
             self.mode_group.addButton(button)
             self.mode_buttons[mode] = button
             segment_layout.addWidget(button)
-        bar.addWidget(self.mode_segments)
+        bar.addWidget(self.mode_segments, 0, 0)
         self.mode_group.buttonClicked.connect(self._choose_mode)
 
         self.topology_controls = QWidget(self.toolbar)
         topology_layout = QHBoxLayout(self.topology_controls)
         topology_layout.setContentsMargins(0, 0, 0, 0)
         self.topology_selector = self._selector("Topology", self.topology_controls)
+        self.topology_selector.setMaximumWidth(360)
         for entry in self.topology_resolver.entries:
             self.topology_selector.addItem(entry.label, entry.id)
         self.topology_selector.setCurrentIndex(
             self.topology_selector.findData(self._default_topology_id))
         topology_layout.addWidget(QLabel("Topology", self.topology_controls))
-        topology_layout.addWidget(self.topology_selector)
-        toolbar_layout.addWidget(self.topology_controls)
+        topology_layout.addWidget(self.topology_selector, 1)
+        topology_layout.addStretch()
+        bar.addWidget(self.topology_controls, 1, 0, 1, 4)
 
         self.single_controls = QWidget(self.toolbar)
         single_layout = QHBoxLayout(self.single_controls)
@@ -168,7 +167,7 @@ class NetworkPanel(QWidget):
         single_layout.addWidget(QLabel("Metric", self.single_controls))
         single_layout.addWidget(self.metric_selector)
         self._add_palette_selector("single", single_layout, self.single_controls)
-        toolbar_layout.addWidget(self.single_controls)
+        bar.addWidget(self.single_controls, 1, 0, 1, 4)
 
         self.compare_controls = QWidget(self.toolbar)
         compare_layout = QHBoxLayout(self.compare_controls)
@@ -183,7 +182,7 @@ class NetworkPanel(QWidget):
         self._add_metric_choices(self.compare_metric_selector, contract, DIFFERENCE_HELP)
         compare_layout.addWidget(QLabel("Metric", self.compare_controls))
         compare_layout.addWidget(self.compare_metric_selector)
-        toolbar_layout.addWidget(self.compare_controls)
+        bar.addWidget(self.compare_controls, 1, 0, 1, 4)
         self.multi_controls = QWidget(self.toolbar)
         multi_layout = QHBoxLayout(self.multi_controls)
         multi_layout.setContentsMargins(0, 0, 0, 0)
@@ -199,16 +198,19 @@ class NetworkPanel(QWidget):
         multi_layout.addWidget(QLabel("Metric", self.multi_controls))
         multi_layout.addWidget(self.multi_metric_selector)
         self._add_palette_selector("multi", multi_layout, self.multi_controls)
-        toolbar_layout.addWidget(self.multi_controls)
+        bar.addWidget(self.multi_controls, 1, 0, 1, 4)
         self.visible_count = QLabel(self.toolbar)
-        self.visible_count.setWordWrap(True)
-        bar.addWidget(self.visible_count)
-        bar.addStretch()
+        self.visible_count.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.visible_count.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        style_text(self.visible_count, 'muted')
+        self._count_row = 0
+        bar.addWidget(self.visible_count, 0, 1)
         layout.addWidget(self.toolbar)
 
         self.status_label = QLabel(self)
         self.status_label.setTextFormat(Qt.TextFormat.PlainText)
         self.status_label.setWordWrap(True)
+        self.status_label.setStyleSheet('background: #eef4f9; color: #304d63; padding: 4px 12px;')
         layout.addWidget(self.status_label)
 
         self.splitter = QSplitter(Qt.Orientation.Horizontal, self)
@@ -221,16 +223,18 @@ class NetworkPanel(QWidget):
         self.show_labels_button.setCheckable(True)
         self.show_labels_button.setChecked(True)
         self.show_labels_button.setIconSize(QSize(22, 22))
+        style_button(self.show_labels_button, compact=True)
         self.show_labels_button.toggled.connect(self._set_labels_visible)
         self._set_labels_visible(True)
         self.show_labels_checkbox = self.show_labels_button
-        bar.addWidget(self.show_labels_button)
+        bar.addWidget(self.show_labels_button, 0, 2)
         self.fit_network_button = QPushButton("Fit Network", self.toolbar)
         self.fit_network_button.setObjectName("fitNetworkButton")
         self.fit_network_button.setAccessibleName("Fit Network")
+        style_button(self.fit_network_button, compact=True)
         self.fit_network_button.setToolTip("Reset zoom and pan. Wheel/scroll: zoom; left or middle-button drag: pan.")
         self.fit_network_button.clicked.connect(self.network_map.fit_network)
-        bar.addWidget(self.fit_network_button)
+        bar.addWidget(self.fit_network_button, 0, 3)
         map_layout.addWidget(self.network_map)
         self.floating_legend = FloatingLegend(self.network_map.viewport())
         self.metric_legend = self.floating_legend
@@ -240,7 +244,6 @@ class NetworkPanel(QWidget):
         self.legend_ramp = self.floating_legend.ramp
         self.legend_note = self.floating_legend.note
         self.compare_legend_labels = self.floating_legend.identity_labels
-        self.network_map.viewport_scrolled.connect(self.floating_legend.reposition)
         self.floating_legend.show()
         self.splitter.addWidget(map_panel)
         self.topology_inspector = TopologyInspector(self.network_map.topology, self.splitter,
@@ -270,10 +273,11 @@ class NetworkPanel(QWidget):
         self.inspector_action.setToolTip("Open or minimize the full Network Inspector.")
         self.inspector_action.toggled.connect(self._set_inspector_visible)
         self.floating_inspector = FloatingInspector(self.network_map.viewport())
-        self.network_map.viewport_scrolled.connect(self.floating_inspector.reposition)
         self.floating_inspector.open_requested.connect(self._open_floating)
         self.floating_inspector.details_requested.connect(lambda: self._set_inspector_state("full"))
         self.floating_inspector.show()
+        self.network_map.overlay_layout_requested.connect(self._place_overlays)
+        self.network_map.set_label_overlays(self.floating_legend, self.floating_inspector)
         self.topology_inspector.minimize_requested.connect(lambda: self._set_inspector_state("collapsed"))
         self.topology_inspector.hide()
         layout.addWidget(self.splitter, 1)
@@ -321,8 +325,33 @@ class NetworkPanel(QWidget):
         if not self.active_runs.recheck():
             self._refresh()
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._position_visible_count()
+
+    def _position_visible_count(self):
+        bar = self.toolbar_layout
+        single_line_width = (
+            bar.contentsMargins().left() + bar.contentsMargins().right() + 3 * bar.horizontalSpacing()
+            + self.mode_segments.sizeHint().width() + self.show_labels_button.sizeHint().width()
+            + self.fit_network_button.sizeHint().width()
+            + self.visible_count.fontMetrics().horizontalAdvance(self.visible_count.text()) + 4
+        )
+        row = 0 if self.width() >= single_line_width else 2
+        if row != self._count_row:
+            self._count_row = row
+            self.visible_count.setWordWrap(row == 2)
+            bar.addWidget(self.visible_count, row, 0 if row else 1, 1, 4 if row else 1)
+
     def _set_inspector_visible(self, visible):
         self._set_inspector_state("full" if visible else "collapsed")
+
+    def _place_overlays(self):
+        # QGraphicsView can scroll viewport children along with the map.
+        self.floating_legend.anchor()
+        if self.floating_inspector.isVisible():
+            legend = QRectF(self.floating_legend.geometry()) if self.floating_legend.isVisible() else QRectF()
+            self.floating_inspector.place(legend, *self.network_map.selected_overlay_geometry())
 
     @property
     def inspector_state(self):
@@ -458,10 +487,14 @@ class NetworkPanel(QWidget):
 
     def _selector(self, name, parent):
         selector = SelectionComboBox(parent)
+        style_form_fields(selector)
+        selector.setProperty('elideSelection', True)
         selector.setAccessibleName(name)
         selector.setMinimumContentsLength(12)
         selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         selector.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        # A long option or the Qt combo-box size hint must not widen the workspace.
+        selector.setMinimumWidth(selector.fontMetrics().horizontalAdvance("000000") + 32)
         return selector
 
     @staticmethod
@@ -470,7 +503,7 @@ class NetworkPanel(QWidget):
         for metric in MAP_METRICS:
             title, explanation = metric_presentation(metric.element, metric.field, contract)
             selector.addItem(title, metric.field)
-            selector.setItemData(selector.count() - 1, educational_tooltip(explanation, mode_help), role)
+            selector.setItemData(selector.count() - 1, educational_tooltip(title, explanation, mode_help), role)
         selector.setToolTip(selector.currentData(role))
         selector.currentIndexChanged.connect(
             lambda index: selector.setToolTip(selector.itemData(index, role) or ""))
@@ -480,7 +513,10 @@ class NetworkPanel(QWidget):
         default = DEFAULT_PALETTES[mode]
         saved = self.settings.value(key, default)
         selector = SelectionComboBox(parent)
+        style_form_fields(selector)
         selector.setAccessibleName("Color Palette")
+        selector.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        selector.setMinimumWidth(selector.fontMetrics().horizontalAdvance("000000") + 32)
         selector.addItems(SEQUENTIAL_PALETTES)
         index = selector.findText(saved) if isinstance(saved, str) else -1
         selector.setCurrentIndex(index if index >= 0 else selector.findText(default))
@@ -679,6 +715,7 @@ class NetworkPanel(QWidget):
         self._refresh()
 
     def _refresh(self, *, sync_topology=True):
+        self._rendered_runs = None
         self.active_runs.recheck()
         targets = self._matching_targets()
         if self.state.target is not None and self.state.target not in {run.directory for run in targets}:
@@ -724,8 +761,9 @@ class NetworkPanel(QWidget):
         self.compare_controls.setVisible(mode == "compare")
         self.multi_controls.setVisible(mode == "multi")
         self.visible_count.setVisible(mode == "multi")
-        self.visible_count.setText(self._multi_counts() if mode == "multi" else
-                                   f"Visible runs: {len(visible)}")
+        if mode == "multi":
+            self.visible_count.setText(self._multi_counts())
+            self._position_visible_count()
         message = ""
         if not visible and mode != "topology":
             message = "No visible active runs. Add an existing run or show a run in Active Simulations."
@@ -763,6 +801,7 @@ class NetworkPanel(QWidget):
                     if metric.field == self.multi_metric_selector.currentData())
 
     def _refresh_map_metric(self, *_):
+        self._rendered_runs = None
         self._set_warning(self._configuration_warning)
         self.metric_period = None
         self._scale_available = self.state.mode != "topology"
@@ -786,10 +825,9 @@ class NetworkPanel(QWidget):
             self._refresh_multi_metric()
             return
         if not single:
+            self._rendered_runs = ()
             self.legend_title.setText(f"{self.topology_selector.currentText()} — Topology")
-            self._legend_message("Nodes mark topology sites; arrows show each directed link. "
-                                 "Reverse and parallel links remain separate. "
-                                 "Selection highlighting identifies the chosen element.")
+            self._legend_message(TOPOLOGY_LEGEND_NOTE + " Selection highlighting identifies the chosen element.")
             return
         metric = self.selected_metric
         self.legend_minimum.setText(f"Reference min: {decimal_text(metric.reference_minimum)} {metric.unit}")
@@ -814,6 +852,7 @@ class NetworkPanel(QWidget):
             self._legend_message(warning)
             return
         self.metric_period = result.period
+        self._rendered_runs = (run,)
         data = result.runs[0][1]
         records = data.links if metric.element == "link" else data.nodes
         normalized = {identifier: normalize_metric(metric, row[metric.field], kind="absolute")
@@ -870,6 +909,7 @@ class NetworkPanel(QWidget):
         self.metric_period = result.period
         self.legend_title.setText(f"{metric.title} · signed Δ ({metric.difference_unit}) · Report period: {result.period}")
         (baseline, base_data), (target, target_data) = result.runs
+        self._rendered_runs = (baseline, target)
         differences = metric_differences(base_data, target_data, result.period, metric)
         base_color = QColor(self.active_runs.appearance(baseline).color)
         target_color = QColor(self.active_runs.appearance(target).color)
@@ -922,6 +962,7 @@ class NetworkPanel(QWidget):
             messages.append("Multi-Run spread unavailable: at least two compatible readable runs are required.")
         self._included_count = len(result.runs)
         self.visible_count.setText(self._multi_counts(self._included_count))
+        self._position_visible_count()
         self._set_warning("\n".join(messages))
         self.metric_period = result.period
         self.network_map.set_metric_colors(metric.element, {}, mark_missing=True,
@@ -931,6 +972,7 @@ class NetworkPanel(QWidget):
                                  "Missing/invalid values do not count as zero.\n" + "\n".join(messages))
             return
         summaries = metric_spreads(result.runs, result.period, metric)
+        self._rendered_runs = tuple(run for run, _ in result.runs)
         run_colors = {run.directory: QColor(self.active_runs.appearance(run).color) for run, _ in result.runs}
         values, identities = {}, {}
         for identifier, summary in summaries.items():
@@ -1012,3 +1054,36 @@ class NetworkPanel(QWidget):
         self.floating_legend.set_presentation(
             mode=mode, compact_title=compact_title, minimum=minimum, maximum=maximum,
             has_scale=self._scale_available, palette=palette)
+        self._export_revision += 1
+        self.export_availability_changed.emit()
+
+    @property
+    def export_available(self):
+        return (not self._topology_loading and self.network_map.topology is not None
+                and self._rendered_runs is not None)
+
+    @property
+    def export_runs(self):
+        return self._rendered_runs
+
+    def export_state(self, *, current_view):
+        if not self.export_available:
+            return None
+        visible = {id(run) for run in self.active_runs.visible_runs}
+        for run in self._rendered_runs:
+            if id(run) not in visible:
+                return None
+            self.active_runs.check_current(run)
+        view = self.network_map
+        state = (self._export_revision, id(view.topology), tuple(map(id, self._rendered_runs)),
+                 self.show_labels_button.isChecked())
+        if not current_view:
+            return state
+        viewport = view.viewport()
+        if not viewport.isVisible() or viewport.size().isEmpty():
+            return None
+        overlays = (self.floating_legend, self.floating_inspector)
+        return (*state, view.viewportTransform(), viewport.size(), viewport.devicePixelRatioF(),
+                self._selection, self.inspector_state, self.floating_legend.expanded,
+                tuple((overlay.isVisible(), overlay.geometry(), overlay.scroll.verticalScrollBar().value())
+                      for overlay in overlays))

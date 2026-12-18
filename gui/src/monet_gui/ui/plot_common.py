@@ -1,30 +1,38 @@
 """Small shared Qt helpers for scientific plots."""
 
-import re
-
 from matplotlib.backends.backend_qtagg import NavigationToolbar2QT
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtWidgets import (
+    QDialog, QDialogButtonBox, QLabel, QPlainTextEdit, QToolButton,
+    QVBoxLayout, QWidget,
+)
+from monet_gui.ui.theme import (resize_for_screen, set_dialog_spacing, style_button, style_dialog_buttons,
+                               style_heading)
 
 
 class PlotNavigationToolbar(NavigationToolbar2QT):
     toolitems = tuple(item for item in NavigationToolbar2QT.toolitems
                       if item[0] in ("Home", "Back", "Forward", "Pan", "Zoom"))
 
-    def __init__(self, canvas, parent):
+    def __init__(self, canvas, parent, *, enabled=False):
+        self.navigation_enabled = enabled
         super().__init__(canvas, parent)
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        self.setStyleSheet("""
-            QToolButton { color: #263b50; background: #ffffff; border: 1px solid #b9c7d2;
-                          border-radius: 4px; padding: 3px 7px; }
-            QToolButton:checked { background: #dcebf5; }
-            QToolButton:disabled { color: #9aa9b6; }
-        """)
+        for action in self.actions():
+            button = self.widgetForAction(action)
+            if isinstance(button, QToolButton):
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+                style_button(button, compact=True)
         self.setToolTip("Use Home to reset, Zoom to inspect values, or Pan to navigate.")
         self.update_visibility()
 
     def update_visibility(self):
-        """Keep scientific navigation unavailable without removing its machinery."""
+        if self.navigation_enabled and self.canvas.figure.axes and not self.canvas.isHidden():
+            for mode in ("home", "pan", "zoom"):
+                self._actions[mode].setEnabled(True)
+            self.set_history_buttons()
+            self.show()
+            return
         if self._actions["pan"].isChecked():
             self.pan()
         elif self._actions["zoom"].isChecked():
@@ -35,87 +43,86 @@ class PlotNavigationToolbar(NavigationToolbar2QT):
 
 
 class PlotStatus(QWidget):
-    """Compact status with the unabridged scientific text one click away.
+    """Keep the scientific text available and show only actionable notices in the workspace."""
 
-    The text()/setText() methods retain the panels' existing status interface.
-    Expanding details never changes the underlying plot or navigation history.
-    """
+    changed = pyqtSignal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent):
         super().__init__(parent)
         self._full_text = ""
         self._presentation_details = ""
+        self._data_warning = False
+        self._admission_warning = ""
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(2)
-        header = QHBoxLayout()
-        header.setContentsMargins(0, 0, 0, 0)
         self.summary_label = QLabel(self)
         self.summary_label.setTextFormat(Qt.TextFormat.PlainText)
         self.summary_label.setWordWrap(True)
-        self.summary_label.setStyleSheet("color: #40566a; padding: 2px 0;")
-        self.details_button = QToolButton(self)
-        self.details_button.setText("Details ▸")
-        self.details_button.setCheckable(True)
-        self.details_button.setAccessibleName("Show scientific details")
-        self.details_button.setToolTip("Show the complete scientific definition, counts, and exclusions")
-        self.details_button.setStyleSheet("QToolButton { color: #1d527b; border: 0; padding: 2px 5px; }")
-        self.details_button.toggled.connect(self._toggle_details)
-        header.addWidget(self.summary_label, 1)
-        header.addWidget(self.details_button)
-        layout.addLayout(header)
-        self.details_text = QPlainTextEdit(self)
-        self.details_text.setReadOnly(True)
-        self.details_text.setLineWrapMode(QPlainTextEdit.LineWrapMode.WidgetWidth)
-        self.details_text.setMaximumHeight(112)
-        self.details_text.setStyleSheet("QPlainTextEdit { color: #40566a; background: #f8fafc; "
-                                        "border: 1px solid #dce4eb; border-radius: 3px; }")
-        self.details_text.hide()
-        layout.addWidget(self.details_text)
+        self.summary_label.setStyleSheet(
+            "background: #fff8eb; color: #74511e; border-radius: 4px; padding: 4px 8px;")
+        layout.addWidget(self.summary_label)
         self.hide()
 
     def text(self) -> str:
         return "\n".join(part for part in (self._full_text, self._presentation_details) if part)
 
-    def setText(self, value: str) -> None:
+    def setText(self, value: str, *, warning=False) -> None:
         self._full_text = value
-        self.details_text.setPlainText(self.text())
-        if not value:
-            self.hide()
-            return
-        self.summary_label.setText(self._summary(value))
-        self.show()
+        self._data_warning = warning
+        self._update_warning()
+        self.changed.emit()
+
+    def set_admission_warning(self, message):
+        if self._admission_warning != message:
+            self._admission_warning = message
+            self._update_warning()
+
+    def _update_warning(self):
+        message = self._admission_warning
+        if self._data_warning:
+            message = (message + " " if message else "") + "Some data could not be plotted."
+        self.summary_label.setText(message + " See Plot Info for details." if message else "")
+        self.setVisible(bool(message))
 
     def set_presentation_details(self, value: str) -> None:
-        """Keep optional display-key mappings separate from scientific status."""
         if value != self._presentation_details:
             self._presentation_details = value
-            self.details_text.setPlainText(self.text())
+            self.changed.emit()
 
-    @staticmethod
-    def _summary(value: str) -> str:
-        first = re.split(r"(?<=[.!?])\s+", value, maxsplit=1)[0]
-        if len(first) > 145:
-            first = first[:142].rsplit(" ", 1)[0] + "…"
-        counts = re.findall(r"\bn\s*=\s*\d+", value)
-        if not counts:
-            counts = re.findall(r"\btotal\s+(?:counted\s*=\s*)?\d+", value)
-        if counts and not any(count in first for count in counts):
-            first += " · " + ", ".join(counts[:3])
-            if len(counts) > 3:
-                first += "…"
-        warning = re.search(
-            r"(?i)(excluded runs?:|omitted(?: runs)?:|invalid rows?:|missing report|"
-            r"\b[1-9][0-9]*\s+(?:missing|invalid|rejected|omitted|out of range)\b)", value)
-        if warning and "review details" not in first.lower():
-            first += " · review details"
-        return first
 
-    def _toggle_details(self, checked: bool) -> None:
-        self.details_text.setVisible(checked)
-        self.details_button.setText("Details ▾" if checked else "Details ▸")
-        self.details_button.setAccessibleName("Hide scientific details" if checked
-                                              else "Show scientific details")
+class PlotInfoDialog(QDialog):
+    """A modeless reader for the scientific information on the active tab."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setWindowTitle("Plot Info")
+        layout = QVBoxLayout(self)
+        set_dialog_spacing(layout)
+        self.heading = QLabel(self)
+        self.heading.setTextFormat(Qt.TextFormat.PlainText)
+        self.heading.setWordWrap(True)
+        style_heading(self.heading, prominent=True)
+        layout.addWidget(self.heading)
+        self.reader = QPlainTextEdit(self)
+        self.reader.setReadOnly(True)
+        self.reader.setTabChangesFocus(True)
+        self.reader.setAccessibleName("Scientific plot information")
+        self.reader.setStyleSheet("QPlainTextEdit { background: white; border: 1px solid #d5dee7; "
+                                  "border-radius: 5px; padding: 6px; }")
+        layout.addWidget(self.reader)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close, parent=self)
+        style_dialog_buttons(buttons)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+        resize_for_screen(self, 620, 420)
+
+    def set_content(self, title, text, *, same_plot):
+        self.heading.setText(title)
+        if self.reader.toPlainText() != text or not same_plot:
+            scroll = self.reader.verticalScrollBar()
+            position = scroll.value() if same_plot else 0
+            self.reader.setPlainText(text)
+            scroll.setValue(position)
 
 
 def run_legend_labels(series, active_runs):

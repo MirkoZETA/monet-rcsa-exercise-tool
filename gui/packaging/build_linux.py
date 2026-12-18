@@ -1,4 +1,4 @@
-"""Native Linux x86_64 CPython 3.12 build using existing approved dependencies."""
+"""Native Linux x86_64 CPython 3.12 build using hash-locked dependencies."""
 import argparse
 import os
 from pathlib import Path

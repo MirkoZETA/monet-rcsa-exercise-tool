@@ -30,7 +30,7 @@ command with `QT_QPA_PLATFORMTHEME=generic`, for example
 
 ## Build desktop packages
 
-These recipes build GUI v0.1.3 with the v0.3.1 bootstrap contract, its schema,
+These recipes build GUI v0.2.0 with the v0.3.1 bootstrap contract, its schema,
 PyQt6 and Matplotlib. Use a complete source tree and run the commands from its
 root. Docker is required to run simulations and retrieve uncached topology data.
 
@@ -49,7 +49,7 @@ The first command creates or reuses `.venv-windows-build`, installs the
 hash-locked Windows requirements, verifies the environment and builds the
 internal PyInstaller bundle at `dist\MONet-GUI`. The second obtains and
 verifies the pinned Inno Setup compiler and creates the single
-`MONet-GUI-0.1.3-windows-x86_64-Setup.exe`. Keep the onedir bundle for
+`MONet-GUI-0.2.0-windows-x86_64-Setup.exe`. Keep the onedir bundle for
 inspection and retain the reported compiler, installer recipe, notice and
 binary SHA-256 values with the build revision. The installer uses Inno Setup
 6.7.4 and RemObjects Pascal Script. The installed `windows-installer-notices.txt`
@@ -63,6 +63,11 @@ over HTTPS. Windows verifies the signature, publisher, installer identity
 and minimum version before interactive Microsoft setup starts. For unattended
 installation, install the prerequisite first.
 [Microsoft download for manual installation](https://aka.ms/vc14/vc_redist.x64.exe)
+
+The Setup and application executables use `monet.ico`, derived from the
+application's editable `gui/src/monet_gui/ui/monet-mark.svg`. Installed
+shortcuts and the uninstall display use MONet. The installer identity and
+existing installation directory support upgrading earlier releases.
 
 The installed `MONet-GUI.exe` starts directly from its shortcuts. For library
 replacement, copy the installed application directory or replace the
@@ -117,8 +122,9 @@ python3.12 gui/packaging/build_macos.py --arch arm64 --output /tmp/monet-arm64
 Intel uses `--arch x86_64` and a separate output directory. Each architecture uses
 its own existing wheel/hash lock, including build-only macholib. Keep the complete
 `.app`; the collector's native `ditto` archive preserves links and permissions.
-The spec derives the bundle version from `gui/pyproject.toml`. Confirm `0.1.3` in
-the bundle's Info.plist. The build uses ad-hoc signing. Gatekeeper can restrict
+The spec derives the bundle version from `gui/pyproject.toml`. Confirm `0.2.0` in
+the bundle's Info.plist, with the MONet display name and `monet.icns` icon
+derived from the same SVG mark. The build uses ad-hoc signing. Gatekeeper can restrict
 unnotarized apps. Check Docker CLI discovery from Finder and verify interactive
 Docker Desktop use on the intended macOS version.
 
@@ -137,16 +143,18 @@ uses read-only repository permissions.
   package, manifest and SHA-256 file as workflow artifacts. The Windows job
   also produces a separate onedir artifact for inspecting the installed payload.
 
-The collector checks contract/schema hashes and absence of bundled topology data, Qt/Matplotlib resources and
+The collector checks contract/schema, project metadata and logo hashes, absence of bundled topology data, Qt/Matplotlib resources and
 macOS architecture/development signature. Its manifest records source commit,
 platform, Python/dependencies, backend/image and archive SHA-256, with separate
 build, frozen-startup, Docker and end-to-end statuses. The collector reads the
 GUI version from `gui/pyproject.toml`. Packages use
-`MONet-GUI-0.1.3-<platform>-<arch>` with `-Setup.exe` on Windows, `.zip`
+`MONet-GUI-0.2.0-<platform>-<arch>` with `-Setup.exe` on Windows, `.zip`
 on macOS and `.tar.gz` on Linux. Each package includes the `legal/` notice
 inventory and retained original texts and has a companion manifest and
-SHA-256 record.
-The collector checks their hashes but does not approve redistribution.
+SHA-256 record. The notice inventory describes the collected components and
+available texts. Consult the release-specific source and replacement materials
+for the applicable distribution requirements. The separate `release-gaps.json`
+report records unresolved source, notice and replacement checks for distributors.
 
 CI's opt-in `--probe` launches the actual executable offscreen from an isolated
 working directory for 20 seconds, deliberately without Docker on PATH. A fresh
@@ -173,7 +181,8 @@ desktop test. Local collection runs without the CI probe.
   under Documents → `MONet GUI/results`.
 - Rename a completed run, reopen the app and check its saved name via **Add
   Existing Run**. Inspect a node/link and switch **Color Palette** in Single Run
-  and Multi-Run. Check **Appearance** and hover/**Details** on a Gallery plot.
+  and Multi-Run. Open a plot from the Gallery and check **Style**, **Plot Info**,
+  and the plot's hover information.
 - Export SVG/PDF/PNG to a writable folder; test an invalid folder and an existing
   filename. Existing exports and the live plot must survive failures.
 - Close cleanly, reopen and reload results. Test paths with spaces/Unicode, startup

@@ -448,7 +448,7 @@ class ScientificData:
         return report
 
 
-def _report_signatures(reader, paths):
+def report_signatures(reader, paths):
     reader.check_current()
     signatures = []
     for name in paths:
@@ -466,7 +466,7 @@ def _report_signatures(reader, paths):
 
 
 def check_report_signatures(run, signatures):
-    if _report_signatures(ResultReader(run), (name for name, *_ in signatures)) != signatures:
+    if report_signatures(ResultReader(run), (name for name, *_ in signatures)) != signatures:
         raise ResultReadError('Reports changed after validation. Remove the simulation and re-import it.')
 
 
@@ -488,7 +488,7 @@ def validate_scientific_run(run, contract, resolver, *, interrupted=lambda: Fals
     try:
         reader = ResultReader(run)
         # Capture the summary before reading it, even when topology is unavailable.
-        signatures = _report_signatures(reader, ('summary.txt',))
+        signatures = report_signatures(reader, ('summary.txt',))
         reader.check_summary()
         topology_id = resolver.id_for_run(run)
         topology = resolver.load(topology_id)
@@ -498,7 +498,7 @@ def validate_scientific_run(run, contract, resolver, *, interrupted=lambda: Fals
         schemas = {name: _ScientificReport.from_output(name, outputs, fields, legacy=not released)
                    for name, fields in requirements.items()}
         paths = {name: schema.path for name, schema in schemas.items()}
-        signatures += _report_signatures(reader, paths.values())
+        signatures += report_signatures(reader, paths.values())
         rules = _ScientificRules(topology, released)
         budget = _SNAPSHOT_BYTES
         reports = {}

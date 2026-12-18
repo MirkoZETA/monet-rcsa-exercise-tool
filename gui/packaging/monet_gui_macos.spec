@@ -22,6 +22,8 @@ a = Analysis(
     datas=[
         (str(root / 'backend_contract.json'), '.'),
         (str(root / 'backend_contract.schema.json'), '.'),
+        (str(root / 'gui/pyproject.toml'), '.'),
+        (str(root / 'gui/src/monet_gui/ui/monet-mark.svg'), 'monet_gui/ui'),
     ],
     hiddenimports=[
         'matplotlib.backends.backend_qtagg', 'matplotlib.backends.backend_agg',
@@ -46,8 +48,12 @@ exe = EXE(
 )
 coll = COLLECT(exe, a.binaries, a.datas, strip=False, upx=False, name=name)
 
+gui_version = tomllib.loads((root/'gui/pyproject.toml').read_text())['project']['version']
 app = BUNDLE(coll, name='MONet-GUI.app',
-             version=tomllib.loads((root/'gui/pyproject.toml').read_text())['project']['version'],
+             icon=str(root / 'gui/packaging/monet.icns'),
+             version=gui_version,
              bundle_identifier='org.monet.gui.internal',
-             info_plist={'CFBundleDisplayName': 'MONet GUI',
+             info_plist={'CFBundleDisplayName': 'MONet',
+                         'CFBundleName': 'MONet',
+                         'CFBundleVersion': gui_version,
                          'NSHighResolutionCapable': True})

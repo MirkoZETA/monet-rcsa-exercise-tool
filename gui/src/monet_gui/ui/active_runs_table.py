@@ -4,10 +4,10 @@ import json
 import unicodedata
 from dataclasses import replace
 
-from PyQt6.QtCore import QItemSelectionModel, QSignalBlocker, Qt, pyqtSignal
-from PyQt6.QtGui import QColor
+from PyQt6.QtCore import QItemSelectionModel, QSignalBlocker, QSize, Qt, QUrl, pyqtSignal
+from PyQt6.QtGui import QColor, QContextMenuEvent, QDesktopServices, QIcon, QKeySequence, QPainter, QPixmap, QShortcut
 from PyQt6.QtWidgets import (
-    QAbstractItemView, QColorDialog, QHeaderView, QMessageBox,
+    QAbstractItemView, QColorDialog, QHeaderView, QMenu, QMessageBox,
     QTableWidget, QTableWidgetItem,
 )
 
@@ -16,9 +16,10 @@ from monet_gui.application.simulation_config import parameter_order
 from monet_gui.application.saved_runs import SavedRun
 from monet_gui.application.simulation_jobs import SimulationJob
 from monet_gui.backend_contract import BackendContract
+from monet_gui.ui.theme import CONTROL_BORDER, style_run_table
 
 
-def _parameter_display(run: SavedRun, parameter: dict, contract: BackendContract) -> tuple[str, str]:
+def saved_parameter_display(run: SavedRun, parameter: dict, contract: BackendContract) -> tuple[str, str]:
     identifier = parameter["id"]
     selections = run.metadata.get("parameter_selections")
     has_selection = isinstance(selections, dict) and identifier in selections
@@ -64,6 +65,8 @@ class ActiveRunsTable(QTableWidget):
         self.setColumnCount(4 + len(self.parameters))
         self.setHorizontalHeaderLabels(["View", "Color", "Display Name", "Status"]
                                        + [p["label"] for p in self.parameters])
+        style_run_table(self)
+        self.setIconSize(QSize(12, 12))
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked
@@ -81,11 +84,65 @@ class ActiveRunsTable(QTableWidget):
         self.itemChanged.connect(self._edit_item)
         self.cellDoubleClicked.connect(self._show_status_details)
         self.cellDoubleClicked.connect(self._choose_color)
+        self._menu_shortcuts = [QShortcut(QKeySequence(key), self) for key in ('Shift+F10', 'Menu')]
+        for shortcut in self._menu_shortcuts:
+            shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
+            shortcut.activated.connect(self._keyboard_row_menu)
         active_runs.changed.connect(self.refresh)
         if job_manager is not None:
             job_manager.job_added.connect(lambda _: self.refresh())
             job_manager.job_changed.connect(self._job_changed)
         self.refresh()
+
+    def contextMenuEvent(self, event):
+        if event.reason() == QContextMenuEvent.Reason.Keyboard:
+            self._keyboard_row_menu()
+        else:
+            self._show_row_menu(self.indexAt(event.pos()).row(), event.globalPos())
+        event.accept()
+
+    def _keyboard_row_menu(self):
+        index = self.currentIndex()
+        if index.isValid():
+            self.scrollTo(index)
+            position = self.viewport().mapToGlobal(self.visualRect(index).center())
+            self._show_row_menu(index.row(), position)
+
+    def _run_directory(self, key):
+        if key not in self._keys:
+            return None
+        entry = self._rows[self._keys.index(key)]
+        if isinstance(entry, SavedRun):
+            directory = entry.directory
+        else:
+            # The job can allocate its workspace while the table remains unchanged.
+            directory = self.job_manager.job(entry.job_id).workspace_root
+        try:
+            return directory if directory is not None and directory.is_dir() else None
+        except OSError:
+            return None
+
+    def _show_row_menu(self, row, position):
+        if not 0 <= row < len(self._keys):
+            return
+        key = self._keys[row]
+        menu = QMenu(self)
+        action = menu.addAction('Open Simulation Folder')
+        action.setEnabled(self._run_directory(key) is not None)
+        menu.setToolTipsVisible(True)
+        if not action.isEnabled():
+            action.setToolTip('The simulation folder is currently unavailable.')
+        chosen = menu.exec(position)
+        menu.deleteLater()
+        if chosen is action:
+            self._open_simulation_folder(key)
+
+    def _open_simulation_folder(self, key):
+        directory = self._run_directory(key)
+        if directory is None:
+            QMessageBox.warning(self, 'Open Simulation Folder', 'The simulation folder is no longer available.')
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(directory.absolute()))):
+            QMessageBox.warning(self, 'Open Simulation Folder', 'The desktop could not open the simulation folder.')
 
     def _job_changed(self, key, job):
         state = (job.status, job.phase, job.message)
@@ -118,6 +175,9 @@ class ActiveRunsTable(QTableWidget):
     def job_appearance(self, job_id):
         return self._job_appearances[job_id]
 
+    def job_display_name(self, job):
+        return self.job_appearance(job.job_id).display_name
+
     def _entries(self):
         jobs = self.job_manager.jobs if self.job_manager is not None else ()
         for job in jobs:
@@ -129,12 +189,15 @@ class ActiveRunsTable(QTableWidget):
                              self.active_runs.PALETTE[len(self._job_appearances) % len(self.active_runs.PALETTE)])
                 self._job_appearances[job.job_id] = RunAppearance(
                     self.unique_name(f"Simulation {len(self._job_appearances) + 1}"), color, False)
-        owners = {job.saved_result.directory: job.job_id for job in jobs if job.saved_result is not None}
+        owners = {job.saved_result.directory: job for job in jobs if job.saved_result is not None}
         entries = {}
         for run in self.active_runs.runs:
-            key = owners.get(run.directory, run.directory)
+            owner = owners.get(run.directory)
+            key = owner.job_id if owner is not None else run.directory
             entries[key] = run
-            if key in self._job_appearances:
+            if owner is not None:
+                if run is owner.saved_result:
+                    self._job_appearances[key] = self.active_runs.appearance(run)
                 self._registered_jobs.add(key)
                 self._hidden_jobs.discard(key)
         for job in jobs:
@@ -230,11 +293,7 @@ class ActiveRunsTable(QTableWidget):
                     visible = self._cell(row, 0, "", Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsUserCheckable,
                                          "Available after successful completion.")
                     visible.setCheckState(Qt.CheckState.Unchecked)
-                    color = self._cell(row, 1, appearance.color, flags,
-                                       "Double-click to choose a simulation color.")
-                    background = QColor(appearance.color)
-                    color.setBackground(background)
-                    color.setForeground(QColor("black" if background.lightness() > 128 else "white"))
+                    self._color_cell(row, appearance.color, flags)
                     self._cell(row, 2, appearance.display_name, flags | Qt.ItemFlag.ItemIsEditable)
                     if run.invalid_report:
                         self._status(row, "Invalid Data", flags, run.invalid_report)
@@ -256,18 +315,14 @@ class ActiveRunsTable(QTableWidget):
                 visible = self._cell(row, 0, "", view_flags,
                                      "Available after scientific validation." if not ready else "")
                 visible.setCheckState(Qt.CheckState.Checked if ready and appearance.visible else Qt.CheckState.Unchecked)
-                color = self._cell(row, 1, appearance.color, flags,
-                                   "Double-click to choose a simulation color.")
-                background = QColor(appearance.color)
-                color.setBackground(background)
-                color.setForeground(QColor("black" if background.lightness() > 128 else "white"))
+                self._color_cell(row, appearance.color, flags)
                 details = _recorded_parameters(run)
                 self._cell(row, 2, appearance.display_name, flags | Qt.ItemFlag.ItemIsEditable,
                            f"Run ID: {run.run_id}\nCreated: {run.created_at}\n{run.directory}\n{details}")
                 state = self.active_runs.admission(run)
                 self._status(row, state.status if state else "Completed", flags, state.detail if state else "")
                 for column, parameter in enumerate(self.parameters, start=4):
-                    text, tooltip = _parameter_display(run, parameter, self.contract)
+                    text, tooltip = saved_parameter_display(run, parameter, self.contract)
                     self._cell(row, column, text, flags, tooltip)
                 if key in selected:
                     self.selectionModel().select(self.model().index(row, 0),
@@ -308,6 +363,23 @@ class ActiveRunsTable(QTableWidget):
             if not changed:
                 # Restore trimmed text or the previous valid name on a no-op/error.
                 self.refresh()
+
+    def _color_cell(self, row, color, flags):
+        previous = self.item(row, 1)
+        needs_swatch = previous is None or previous.text() != color or previous.icon().isNull()
+        item = self._cell(row, 1, color, flags, "Double-click to choose a simulation color.")
+        if not needs_swatch:
+            return
+        icon = QIcon()
+        for scale in (1, 2, 3, 4):
+            swatch = QPixmap(12 * scale, 12 * scale)
+            swatch.setDevicePixelRatio(scale)
+            swatch.fill(QColor(CONTROL_BORDER))
+            painter = QPainter(swatch)
+            painter.fillRect(1, 1, 10, 10, QColor(color))
+            painter.end()
+            icon.addPixmap(swatch)
+        item.setIcon(icon)
 
     def _choose_color(self, row: int, column: int) -> None:
         if column != 1:

@@ -2,8 +2,6 @@
 
 from monet_gui.plot_presentation_config import resolve_presentation
 from monet_gui.ui.scientific_rendering import apply_presentation
-from matplotlib.figure import Figure
-from matplotlib.patches import Rectangle
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
@@ -11,11 +9,11 @@ from monet_gui.application.active_runs import ActiveRuns
 from monet_gui.application.lightpath_data import BITRATE_BANDS, LightpathResults
 from monet_gui.ui.plot_refresh import excluded_details
 from monet_gui.ui.plot_common import PlotNavigationToolbar, PlotStatus, run_legend_labels, run_display_labels, inspection_identity
-from monet_gui.ui.plot_presentation import ResponsivePlotCanvas
+from monet_gui.ui.plot_presentation import ResponsivePlotCanvas, live_plot_figure
 
 
 from monet_gui.ui.scientific_rendering import (
-    CATEGORY_COLORS, _SegmentCount,
+    AdaptiveBar, CATEGORY_COLORS, _SegmentCount,
     bitrate_segments, bitrate_axes, bitrate_total,
 )
 
@@ -34,7 +32,7 @@ class BitrateGroupPanel(QWidget):
         self._hover_appearances = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 8)
-        self.figure = Figure(figsize=(8, 5), layout="constrained")
+        self.figure = live_plot_figure(figsize=(8, 5))
         self.canvas = ResponsivePlotCanvas(self.figure)
         self.toolbar = PlotNavigationToolbar(self.canvas, self)
         self.canvas.mpl_connect("motion_notify_event", self._on_hover)
@@ -94,7 +92,7 @@ class BitrateGroupPanel(QWidget):
             bars, count_labels = bitrate_segments(axes, index, counts.categories)
             self._count_labels.extend(count_labels)
             self._bars[summary.run.directory] = bars
-            outline = Rectangle((index - 0.31, 0), 0.62, counts.total,
+            outline = AdaptiveBar(index, 0, counts.total,
                                 fill=False, linewidth=2.0, zorder=3, visible=False)
             axes.add_patch(outline)
             self._outlines[summary.run.directory] = outline
@@ -117,7 +115,7 @@ class BitrateGroupPanel(QWidget):
             return
         excluded = excluded_details(selection, self.active_runs)
         if self._rendered_selection is None:
-            self.status_label.setText("; ".join(excluded))
+            self.status_label.setText("; ".join(excluded), warning=bool(excluded))
             return
         labels = run_legend_labels(selection.runs, self.active_runs)
         self._update_appearance(selection.runs, labels)
@@ -131,10 +129,10 @@ class BitrateGroupPanel(QWidget):
         axes = self.figure.axes[0]
         self.canvas.presentation.set_population_caption(axes,'lightpath_bitrate_groups',self.presentation.population_text)
         apply_presentation(axes,self.presentation)
-        self.canvas.presentation.set_ticks(axes, run_display_labels(runs, self.active_runs))
-        for tick, summary in zip(axes.get_xticklabels(), runs, strict=True):
-            color = self.canvas.appearance.series_color(self.active_runs.appearance(summary.run).color)
-            tick.set_color(color)
+        colors = [self.canvas.appearance.series_color(self.active_runs.appearance(summary.run).color)
+                  for summary in runs]
+        self.canvas.presentation.set_ticks(axes, run_display_labels(runs, self.active_runs), colors)
+        for summary, color in zip(runs, colors, strict=True):
             self._outlines[summary.run.directory].set_edgecolor(color)
             if summary.run.directory in self._zero_markers:
                 self._zero_markers[summary.run.directory].set_color(color)
@@ -196,7 +194,10 @@ class BitrateGroupPanel(QWidget):
             note += " Zero counted lightpaths in the defined bands; diamonds mark zero totals."
         if excluded:
             note += " Excluded runs: " + "; ".join(excluded)
-        self.status_label.setText(note + ("\n" + self.presentation.details_text if self.presentation.details_text else ""))
+        warning = bool(excluded or any(
+            counts.out_of_range or counts.invalid for counts in self._counts.values()))
+        self.status_label.setText(note + ("\n" + self.presentation.details_text if self.presentation.details_text else ""),
+                                  warning=warning)
 
     def _show_message(self, message, details=()):
         self.canvas.clear_hover_tooltip()
@@ -213,4 +214,4 @@ class BitrateGroupPanel(QWidget):
         self.toolbar.hide()
         self.message_label.setText(message)
         self.message_label.show()
-        self.status_label.setText("; ".join(details))
+        self.status_label.setText("; ".join(details), warning=bool(details))

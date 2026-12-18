@@ -1,18 +1,23 @@
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QFontDatabase, QTextOption
 from PyQt6.QtWidgets import (
     QApplication,
+    QFrame,
+    QGridLayout,
+    QPlainTextEdit,
+    QScrollArea,
     QWidget,
     QLabel,
     QPushButton,
-    QTextEdit,
-    QSizePolicy,
     QVBoxLayout,
     QHBoxLayout,
 )
 
+from monet_gui import APPLICATION_DISPLAY_NAME, application_version
 from monet_gui.application.contract_detection import RemoteContractSource
 from monet_gui.ui.contract_check_worker import ContractCheckWorker, CandidateRetrievalWorker
-from monet_gui.ui.theme import resize_for_screen
+from monet_gui.ui.theme import (BORDER, NAVY, RADIUS, SURFACE, BrandMark, application_icon,
+                               available_client_size, resize_for_screen, style_button, style_heading, style_text)
 
 # Official feed for the optional backend contract update check.
 REMOTE_CONTRACT_SOURCE = RemoteContractSource(
@@ -29,6 +34,9 @@ from monet_gui.backend_contract import ContractError, load_contract, local_contr
 
 
 class StartupCheckWindow(QWidget):
+    _CHECK_HEIGHT = 298
+    _DECISION_HEIGHT = 384
+    _DETAILS_HEIGHT = 504
 
     ready = pyqtSignal()
     update_available = pyqtSignal(object, object)  # ContractDetection, RemoteContractSource
@@ -37,10 +45,9 @@ class StartupCheckWindow(QWidget):
     def __init__(self, contract=None, contract_path=None, *, remote_source=None):
         super().__init__()
 
-        self.setWindowFlags(
-            Qt.WindowType.Window
-            | Qt.WindowType.FramelessWindowHint
-        )
+        self.setWindowFlags(Qt.WindowType.Window | Qt.WindowType.FramelessWindowHint)
+        self.setWindowTitle(f'{APPLICATION_DISPLAY_NAME} Startup')
+        self.setWindowIcon(application_icon())
 
         self.contract = contract
         self.contract_path = contract_path
@@ -62,79 +69,138 @@ class StartupCheckWindow(QWidget):
         self._restart_issued = False
         self._recovery_plan = None
         self.recovery_backups = ()
+        self._compact_height = self._CHECK_HEIGHT
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
 
-        title = QLabel("MONet Exercise Tool")
-        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        header = QFrame(self)
+        header.setObjectName('startupHeader')
+        header.setStyleSheet(f'QFrame#startupHeader {{ background: {NAVY}; }}'
+                             f'QFrame#startupHeader QLabel {{ color: {SURFACE}; }}')
+        brand = QHBoxLayout(header)
+        brand.setContentsMargins(20, 11, 20, 11)
+        brand.setSpacing(12)
+        brand.addWidget(BrandMark(44, header))
+        identity = QVBoxLayout()
+        identity.setSpacing(2)
+        title = QLabel(APPLICATION_DISPLAY_NAME, header)
+        style_heading(title, prominent=True)
+        identity.addWidget(title)
+        version = QApplication.instance().applicationVersion() or application_version()
+        identity.addWidget(QLabel(f'Version {version}' if version else 'Version unavailable', header))
+        brand.addLayout(identity, 1)
+        layout.addWidget(header)
 
-        subtitle = QLabel("Preparing simulation environment")
-        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(20, 14, 20, 10)
+        content_layout.setSpacing(8)
+        heading = QLabel('Simulation environment', content)
+        style_heading(heading)
+        content_layout.addWidget(heading)
+        checks = QFrame(content)
+        checks.setObjectName('startupChecks')
+        checks.setStyleSheet(f'QFrame#startupChecks {{ background: {SURFACE};'
+                             f' border: 1px solid {BORDER}; border-radius: {RADIUS}px; }}')
+        check_layout = QGridLayout(checks)
+        check_layout.setContentsMargins(12, 9, 12, 9)
+        check_layout.setHorizontalSpacing(20)
+        check_layout.setVerticalSpacing(6)
+        self.contract_label = QLabel(checks)
+        self.cli_label = QLabel(checks)
+        self.engine_label = QLabel(checks)
+        self.image_label = QLabel(checks)
+        self._checks = {
+            'contract': ('Backend contract', self.contract_label),
+            'cli': ('Docker CLI', self.cli_label),
+            'engine': ('Docker engine', self.engine_label),
+            'image': ('Simulator image', self.image_label),
+        }
+        for row, (stage, (name, state)) in enumerate(self._checks.items()):
+            check_layout.addWidget(QLabel(name, checks), row, 0)
+            check_layout.addWidget(state, row, 1)
+            state.setTextFormat(Qt.TextFormat.PlainText)
+            self._set_check(stage, 'pending', 'Pending')
+        check_layout.setColumnStretch(0, 1)
+        content_layout.addWidget(checks)
 
-        self.contract_label = QLabel("○ Backend contract: Pending")
-        self.cli_label = QLabel("○ Docker CLI: Pending")
-        self.engine_label = QLabel("○ Docker Engine: Pending")
-        self.image_label = QLabel("○ MONet Simulator Image: Pending")
-        self.status_label = QLabel("Starting checks...")
-        for label in (self.contract_label, self.cli_label, self.engine_label,
-                      self.image_label, self.status_label):
-            label.setTextFormat(Qt.TextFormat.PlainText)
-            label.setWordWrap(True)
-
-        self.details = QTextEdit()
-        self.details.setReadOnly(True)
-        self.details.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
-        self.details.setMinimumHeight(2 * self.details.fontMetrics().lineSpacing() + 8)
-        self.details.setMaximumHeight(5 * self.details.fontMetrics().lineSpacing() + 8)
-        self.details.hide()
-
-        self.retry_button = QPushButton("Retry")
-        self.error_button = QPushButton("View Error")
-        self.close_button = QPushButton("Close")
-        self.revert_button = QPushButton("Revert to Previous Backend")
-        self.revert_button.hide()
-        self.revert_button.clicked.connect(self._revert_previous)
-        self.recover_button = QPushButton("Use Bundled Backend (Back Up Invalid Files)")
-        self.recover_button.hide()
-        self.recover_button.clicked.connect(self._recover_invalid)
-
-        self.update_label = QLabel()
+        self.status_label = QLabel(content)
+        style_heading(self.status_label)
+        self.status_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.status_label.setWordWrap(True)
+        content_layout.addWidget(self.status_label)
+        self.update_label = QLabel(content)
         self.update_label.setTextFormat(Qt.TextFormat.PlainText)
         self.update_label.setWordWrap(True)
         self.update_label.hide()
-        self.continue_button = QPushButton("Continue with Current Contract")
-        self.update_button = QPushButton("Update")
+        content_layout.addWidget(self.update_label)
+
+        self.details = QPlainTextEdit(content)
+        self.details.setAccessibleName('Startup technical details')
+        self.details.setReadOnly(True)
+        self.details.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        self.details.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        self.details.setFixedHeight(6 * self.details.fontMetrics().lineSpacing() + 12)
+        self.details.hide()
+        content_layout.addWidget(self.details)
+        content_layout.addStretch()
+        self.check_scroll = QScrollArea(self)
+        self.check_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.check_scroll.setWidgetResizable(True)
+        self.check_scroll.setWidget(content)
+        layout.addWidget(self.check_scroll, 1)
+
+        self.retry_button = QPushButton('Retry')
+        style_button(self.retry_button, 'primary', compact=True)
+        self.error_button = QPushButton('View Error')
+        self.close_button = QPushButton('Close')
+        self.revert_button = QPushButton('Revert to Previous Backend')
+        self.revert_button.hide()
+        self.revert_button.clicked.connect(self._revert_previous)
+        self.recover_button = QPushButton('Use Bundled Backend (Back Up Invalid Files)')
+        self.recover_button.hide()
+        self.recover_button.clicked.connect(self._recover_invalid)
+
+        self.continue_button = QPushButton('Continue with Current Contract')
+        self.update_button = QPushButton('Update')
         self.update_button.setEnabled(False)
         self.continue_button.hide()
         self.update_button.hide()
         self.continue_button.clicked.connect(self._continue_current)
         self.update_button.clicked.connect(self._update_backend)
+        style_button(self.continue_button, 'primary', compact=True)
+        for button in (self.error_button, self.close_button, self.revert_button, self.recover_button,
+                       self.update_button):
+            style_button(button, compact=True)
 
-        # A second compact row keeps recovery actions inside the existing window.
+        actions = QVBoxLayout()
+        actions.setContentsMargins(20, 2, 20, 14)
+        actions.setSpacing(6)
         update_layout = QHBoxLayout()
-        update_layout.addWidget(self.continue_button)
+        update_layout.addStretch()
         update_layout.addWidget(self.update_button)
+        update_layout.addWidget(self.continue_button)
         recovery_layout = QHBoxLayout()
+        recovery_layout.addStretch()
         recovery_layout.addWidget(self.revert_button)
         recovery_layout.addWidget(self.recover_button)
         button_layout = QHBoxLayout()
-        button_layout.addWidget(self.retry_button)
         button_layout.addWidget(self.error_button)
+        button_layout.addStretch()
         button_layout.addWidget(self.close_button)
-
-        layout.addWidget(title)
-        layout.addWidget(subtitle)
-        layout.addWidget(self.contract_label)
-        layout.addWidget(self.cli_label)
-        layout.addWidget(self.engine_label)
-        layout.addWidget(self.image_label)
-        layout.addWidget(self.status_label)
-        layout.addWidget(self.update_label)
-        layout.addWidget(self.details, 1)
-        layout.addStretch(0)
-        layout.addLayout(update_layout)
-        layout.addLayout(recovery_layout)
-        layout.addLayout(button_layout)
+        button_layout.addWidget(self.retry_button)
+        actions.addLayout(update_layout)
+        actions.addLayout(recovery_layout)
+        actions.addLayout(button_layout)
+        layout.addLayout(actions)
+        self.setTabOrder(self.update_button, self.continue_button)
+        self.setTabOrder(self.continue_button, self.revert_button)
+        self.setTabOrder(self.revert_button, self.recover_button)
+        self.setTabOrder(self.recover_button, self.error_button)
+        self.setTabOrder(self.error_button, self.close_button)
+        self.setTabOrder(self.close_button, self.retry_button)
 
         self._show_error_actions(False)
 
@@ -142,10 +208,35 @@ class StartupCheckWindow(QWidget):
         self.error_button.clicked.connect(self._toggle_details)
         self.close_button.clicked.connect(self.close)
 
-        resize_for_screen(self, 480, 340)
+        self._set_status('Starting checks…')
+        self._fit_height(self._compact_height, width=550)
         self._center_window()
 
         QTimer.singleShot(0, self._run_checks)
+
+    def _set_check(self, stage, state, text, detail=''):
+        name, label = self._checks[stage]
+        symbol, tone = {'pending': ('○', 'muted'), 'checking': ('…', 'info'),
+                        'ready': ('✓', 'success'), 'failed': ('×', 'error')}[state]
+        label.setText(f'{symbol}  {text}')
+        label.setAccessibleName(f'{name}: {text}')
+        label.setToolTip(detail)
+        style_text(label, tone)
+
+    def _set_status(self, message, tone='info', *, decision=False):
+        self.status_label.setText(message)
+        style_text(self.status_label, tone)
+        height = self._DECISION_HEIGHT if decision else self._CHECK_HEIGHT
+        if height != self._compact_height:
+            self._compact_height = height
+            if self.details.isHidden():
+                self._fit_height(height)
+
+    def _fit_height(self, height, *, width=None):
+        # A Wayland configure can arrive after a startup state changes. Keep
+        # the requested footprint as a minimum, bounded by the current screen.
+        self.setMinimumHeight(min(height, available_client_size(self).height()))
+        resize_for_screen(self, self.width() if width is None else width, height)
 
     def _center_window(self) -> None:
         screen = QApplication.primaryScreen()
@@ -158,6 +249,9 @@ class StartupCheckWindow(QWidget):
             self.move(geometry.topLeft())
 
     def _show_error_actions(self, visible: bool) -> None:
+        if visible:
+            style_button(self.retry_button, 'secondary' if self._phase == 'recovery_decision' else 'primary',
+                         compact=True)
         self.retry_button.setVisible(visible)
         self.error_button.setVisible(visible)
         self.close_button.setVisible(visible)
@@ -182,13 +276,13 @@ class StartupCheckWindow(QWidget):
         self.revert_button.hide()
         self.recover_button.hide()
         self._recovery_plan = None
-        self.contract_label.setText("… Backend contract: Loading...")
-        self.cli_label.setText("○ Docker CLI: Pending")
-        self.engine_label.setText("○ Docker Engine: Pending")
-        self.image_label.setText("○ MONet Simulator Image: Pending")
-        self.status_label.setText("Checking environment...")
+        for stage in self._checks:
+            self._set_check(stage, 'pending', 'Pending')
+        self._set_check('contract', 'checking', 'Loading…')
+        self._set_status('Checking the simulation environment…')
+        self.retry_button.setText('Retry')
 
-        self.details.hide()
+        self._close_details()
         self.details.clear()
         self.error_button.setText("View Error")
         self._show_error_actions(False)
@@ -201,11 +295,11 @@ class StartupCheckWindow(QWidget):
             else:
                 self.contract = load_active_contract()
         except ContractError as error:
-            self.contract_label.setText("✗ Backend contract: Invalid or unavailable")
+            self._set_check('contract', 'failed', 'Unavailable')
             self._on_check_finished(False, str(error))
             self._offer_contract_recovery()
             return
-        self.contract_label.setText("✓ Backend contract: Loaded")
+        self._set_check('contract', 'ready', 'Loaded')
         if self._offer_contract_recovery():
             return
         self._check_remote()
@@ -215,7 +309,7 @@ class StartupCheckWindow(QWidget):
         if not self._attempt_source.url:
             self._start_docker()
             return
-        self.status_label.setText("Checking backend contract updates...")
+        self._set_status('Checking for backend contract updates…')
         self._phase = 'detecting'
         self.close_button.show()
         worker = ContractCheckWorker(self._attempt, self._attempt_source, self.contract)
@@ -238,12 +332,12 @@ class StartupCheckWindow(QWidget):
                 and result.candidate_revision != result.current_revision):
             self._phase = 'decision'
             self.pending_update = (result, self._attempt_source)
-            self.status_label.setText("Backend contract update available.")
             self._set_update_notice(result)
             self.update_label.show()
             self.continue_button.show()
             self.update_button.show()
             self.update_button.setEnabled(True)
+            self._set_status('Optional backend contract update available.', decision=True)
             self.update_available.emit(result, self._attempt_source)
             return
         if result.message:
@@ -294,7 +388,7 @@ class StartupCheckWindow(QWidget):
         self.continue_button.hide()
         self.update_button.hide()
         self.update_button.setEnabled(False)
-        self.details.hide()
+        self._close_details()
         self.error_button.setText('View Error')
         self.recover_button.hide()
         if recovering:
@@ -328,9 +422,11 @@ class StartupCheckWindow(QWidget):
         self.recover_button.setText('Use Bundled Backend (Back Up Invalid Files)' if plan.replace_active
                                     else 'Archive Invalid Previous Contract')
         self.recover_button.setToolTip(f'Preserve invalid originals in {active_contract_path().parent} before changing storage.')
+        style_button(self.recover_button, 'primary' if plan.replace_active else 'secondary', compact=True)
         self.recover_button.show()
-        self.status_label.setText('Stored backend contract is invalid. Choose recovery or close.' if plan.replace_active
-                                  else 'Previous backend contract is invalid. Archive it to enable updates, or continue.')
+        self._set_status('Stored backend contract is invalid. Choose recovery or close.' if plan.replace_active
+                         else 'Previous backend contract is invalid. Archive it to enable updates, or continue.',
+                         'warning', decision=True)
         self.details.setPlainText(self.details.toPlainText() +
             '\nRecovery preserves invalid originals as *.invalid-<unique ID>.json in the contracts folder. '
             'The required Docker image is checked before any contract change. '
@@ -344,15 +440,16 @@ class StartupCheckWindow(QWidget):
         self._attempt += 1
         self._pending = True
         self._hide_decision_actions()
-        self.status_label.setText('Preparing the backend image before contract recovery...')
+        self._set_status('Preparing the backend image before contract recovery…')
         self._start_image_check(self._candidate, 'preparing_recovery')
 
     def _recovery_failed(self, message):
         self._pending = False
         self._phase = 'recovery_failed'
-        self.status_label.setText('Contract recovery did not complete. View error details or retry startup.')
+        self._set_status('Contract recovery did not complete. View error details or retry startup.', 'error', decision=True)
         self.details.setPlainText(message)
         self._show_error_actions(True)
+        style_button(self.recover_button, compact=True)
         self.recover_button.show()
 
     def _start_docker(self):
@@ -360,7 +457,7 @@ class StartupCheckWindow(QWidget):
             return
         self._show_error_actions(False)
         self.revert_button.hide()
-        self.status_label.setText("Checking environment...")
+        self._set_status('Checking the simulation environment…')
         self._start_image_check(self.contract, 'startup')
 
     def _start_image_check(self, contract, phase):
@@ -376,7 +473,9 @@ class StartupCheckWindow(QWidget):
         service.check_finished.connect(lambda ok, message: self._docker_finished(attempt, ok, message))
         service.progress_received.connect(lambda message: self._on_pull_progress(message) if self._accept(attempt, phase) else None)
         QApplication.instance().aboutToQuit.connect(service.shutdown)
-        self.contract_label.setText("✓ Backend contract: Loaded")
+        self._set_check('contract', 'ready', 'Loaded')
+        for stage in ('cli', 'engine', 'image'):
+            self._set_check(stage, 'pending', 'Pending')
         if phase == 'preparing_rollback':
             service.check_docker(allow_pull=False)
         else:
@@ -397,8 +496,7 @@ class StartupCheckWindow(QWidget):
         self._candidate = None
         self._hide_decision_actions()
         self.update_label.hide()
-        self.details.hide()
-        self.status_label.setText('Retrieving and validating the selected backend contract...')
+        self._set_status('Retrieving and validating the selected backend contract…')
         worker = CandidateRetrievalWorker(self._attempt, source, self.contract, self._selected_revision)
         self._remote_worker = worker
         worker.completed.connect(self._candidate_finished)
@@ -413,7 +511,7 @@ class StartupCheckWindow(QWidget):
         self.continue_button.hide()
         self.update_button.setEnabled(False)
         self.update_button.hide()
-        self.details.hide()
+        self._close_details()
         self.error_button.setText('View Error')
 
     def _candidate_finished(self, attempt, result):
@@ -424,13 +522,13 @@ class StartupCheckWindow(QWidget):
             self._update_failed(error)
             return
         self._candidate = candidate
-        self.status_label.setText('Preparing the selected backend image...')
+        self._set_status('Preparing the selected backend image…')
         self._start_image_check(candidate, 'preparing_update')
 
     def _update_failed(self, message):
         self._pending = False
         self._phase = 'update_failed'
-        self.status_label.setText('Backend update failed. The current version is unchanged.')
+        self._set_status('Backend update failed. The current version is unchanged.', 'error', decision=True)
         self.details.setPlainText(message)
         self._show_error_actions(False)
         self.close_button.show()
@@ -470,8 +568,7 @@ class StartupCheckWindow(QWidget):
         self._selected_revision = info.revision
         self._selected_active_revision = current.revision
         self._hide_decision_actions()
-        self.details.hide()
-        self.status_label.setText('Checking the previous backend image locally...')
+        self._set_status('Checking the previous backend image locally…')
         self._start_image_check(previous, 'preparing_rollback')
 
     def _request_restart(self):
@@ -481,7 +578,7 @@ class StartupCheckWindow(QWidget):
         self._pending = False
         self._phase = 'restart'
         self._hide_decision_actions()
-        self.status_label.setText('Backend contract saved. Restarting MONet GUI...')
+        self._set_status(f'Backend contract saved. Restarting {APPLICATION_DISPLAY_NAME}…', 'success')
         self.restart_requested.emit()
 
     def restart_failed(self, message):
@@ -489,49 +586,36 @@ class StartupCheckWindow(QWidget):
             return
         self._restart_issued = False
         self._phase = 'restart_failed'
-        self.status_label.setText('Backend saved, but restart failed. Retry or close and reopen MONet GUI.')
+        self._set_status(f'Restart required. Retry the restart or close and reopen {APPLICATION_DISPLAY_NAME}.', 'warning', decision=True)
+        self.retry_button.setText('Retry Restart')
         self.details.setPlainText(message)
         self._show_error_actions(True)
         self._offer_previous()
 
     def _on_stage_started(self, stage: str) -> None:
-        if stage == "cli":
-            self.cli_label.setText("… Docker CLI: Checking...")
-        elif stage == "engine":
-            self.engine_label.setText("… Docker Engine: Checking...")
-        elif stage == "image":
-            self.image_label.setText(
-                "… MONet Simulator Image: Checking..."
-            )
-            self.status_label.setText("Verifying simulator image...")
-        elif stage == "pull":
-            self.image_label.setText("… MONet Simulator Image: Downloading...")
-            self.status_label.setText("Downloading the required simulator image...")
+        if stage in ('cli', 'engine', 'image'):
+            self._set_check(stage, 'checking', 'Checking…')
+        if stage == 'image':
+            self._set_status('Verifying the simulator image…')
+        elif stage == 'pull':
+            self._set_check('image', 'checking', 'Downloading…')
+            self._set_status('Downloading the required simulator image…')
 
     def _on_pull_progress(self, message: str) -> None:
         lines = message.replace("\r", "\n").strip().splitlines()
         if lines:
-            self.status_label.setText(f"Downloading: {lines[-1][:110]}")
+            self._set_status(f'Downloading: {lines[-1][:110]}')
 
     def _on_stage_finished(
         self, stage: str, success: bool, message: str
     ) -> None:
-        symbol = "✓" if success else "✗"
-
-        if stage == "cli":
-            self.cli_label.setText(
-                f"{symbol} Docker CLI: {message}"
-            )
-        elif stage == "engine":
-            self.engine_label.setText(
-                f"{symbol} Docker Engine: {message}"
-            )
-        elif stage in ("image", "pull"):
-            if not success:
-                message = "Failed; view error details."
-            self.image_label.setText(
-                f"{symbol} MONet Simulator Image: {message}"
-            )
+        if stage == 'pull' and success:
+            self._set_check('image', 'checking', 'Verifying…', message)
+        elif stage in ('cli', 'engine', 'image', 'pull'):
+            check = 'image' if stage == 'pull' else stage
+            ready_text = 'Ready' if check == 'image' else 'Available'
+            self._set_check(check, 'ready' if success else 'failed', ready_text if success else 'Failed',
+                            message if success else '')
 
     def _docker_finished(self, attempt, success, message):
         if self._accept(attempt, 'startup'):
@@ -589,21 +673,35 @@ class StartupCheckWindow(QWidget):
                 return
             self._ready_sent = True
             self._phase = 'ready'
-            self.status_label.setText("Docker checks passed.")
+            self._set_status('Simulation environment ready.', 'success')
             self.ready.emit()
         else:
             self._phase = 'failed'
-            self.status_label.setText("Environment check failed.")
+            self._set_status('Environment check failed. View the error or retry.', 'error', decision=True)
             self.details.setPlainText(message)
             self._show_error_actions(True)
             self._offer_previous()
 
     def _toggle_details(self) -> None:
         visible = not self.details.isVisible()
-        self.details.setVisible(visible)
-
         subject = "Details" if self._phase == 'decision' else "Error"
         self.error_button.setText(f"{'Hide' if visible else 'View'} {subject}")
+        if visible:
+            self.details.show()
+            self._fit_height(self._DETAILS_HEIGHT)
+            self.details.setFocus()
+            QTimer.singleShot(0, self._reveal_details)
+        else:
+            self._close_details()
+
+    def _close_details(self):
+        if not self.details.isHidden():
+            self.details.hide()
+            self._fit_height(self._compact_height)
+
+    def _reveal_details(self):
+        if self.details.isVisible():
+            self.check_scroll.ensureVisible(0, self.details.geometry().bottom(), 0, 4)
 
     def closeEvent(self, event):
         self._closed = True

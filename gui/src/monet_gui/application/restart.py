@@ -1,7 +1,10 @@
 """Launch the ordinary entry point once; the caller closes the old application."""
 from pathlib import Path
 import sys
+
 from PyQt6.QtCore import QProcess, QProcessEnvironment
+
+from monet_gui import APPLICATION_DISPLAY_NAME
 
 
 def launch_restart():
@@ -22,4 +25,4 @@ def launch_restart():
     process.setProcessEnvironment(environment)
     started, _pid = process.startDetached()
     if not started:
-        raise RuntimeError(f'Cannot restart MONet GUI: {process.errorString()}')
+        raise RuntimeError(f'Cannot restart {APPLICATION_DISPLAY_NAME}: {process.errorString()}')

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <title>MONet GUI</title>
+  <rect x="1" y="1" width="62" height="62" rx="13" fill="#142a40" stroke="#385670" stroke-width="2"/>
+  <path d="M15 46V18l17 16 17-16" fill="none" stroke="#9bd5ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M49 18v18" fill="none" stroke="#58dccb" stroke-width="5"/>
+  <path d="m40 34 9 14 9-14z" fill="#58dccb"/>
+  <circle cx="15" cy="46" r="5" fill="#fff"/>
+  <circle cx="15" cy="18" r="5" fill="#fff"/>
+  <circle cx="32" cy="34" r="5" fill="#fff"/>
+  <circle cx="49" cy="18" r="5" fill="#58dccb"/>
+</svg>

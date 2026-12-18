@@ -144,13 +144,13 @@ def collect_notice_datas(root, analysis, output):
                        'package_version': (sys.version.split()[0] if package == 'cpython' else
                                            component_versions.get(package) or system_versions.get(package)),
                        'system_notice': system_notices.get(package),
-                       'review': 'Original package notices; source/replacement review still required' if package
+                       'review': 'Package provenance recorded. Consult the matching notices, source and replacement materials' if package
                                  else 'Unattributed native library: identify terms before distribution'})
     for destination, source in sorted(datas.items()):
         texts.append({'path': destination, 'sha256': digest(source)})
     inventory = {
         'format': 'monet-distribution-notices/1',
-        'distribution_approval': 'NOT GRANTED: licensing, resource and source/replacement review required',
+        'distribution_scope': 'Inventory of collected components and available notices. Use the release-specific corresponding source and replacement materials. Distribution requirements depend on the actual payload.',
         'components': sorted(components, key=lambda c: normalized(c['name'])),
         'python': {'version': sys.version.split()[0], 'notices': python_notices},
         'native_libraries': sorted(native, key=lambda c: c['path']),

@@ -16,17 +16,31 @@ def _saved_bool(value, default):
     return default
 
 
+def _rgb(color):
+    return [int(color[index:index + 2], 16) for index in (1, 3, 5)]
+
+
+def _contrast_on_white(rgb):
+    values = [channel / 255 for channel in rgb]
+    light = sum(weight * (value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4)
+                for weight, value in zip((.2126, .7152, .0722), values, strict=True))
+    return 1.05 / (light + .05)
+
+
+@lru_cache(maxsize=32)
+def run_label_color(color):
+    """Keep the series color for text when it meets 4.5:1 on white."""
+    return color if _contrast_on_white(_rgb(color)) >= 4.5 else '#333333'
+
+
 @lru_cache(maxsize=32)
 def _readable_color(color):
-    channels = [int(color[index:index + 2], 16) for index in (1, 3, 5)]
+    channels = _rgb(color)
     # Keep the chosen hue while meeting 4.5:1 contrast against the white axes
     # used by the labels, thin strokes and hatched segments.
     for percent in range(100, 0, -1):
         rgb = [channel * percent // 100 for channel in channels]
-        values = [channel / 255 for channel in rgb]
-        light = sum(weight * (value / 12.92 if value <= .04045 else ((value + .055) / 1.055) ** 2.4)
-                    for weight, value in zip((.2126, .7152, .0722), values, strict=True))
-        if 1.05 / (light + .05) >= 4.5:
+        if _contrast_on_white(rgb) >= 4.5:
             return '#{:02x}{:02x}{:02x}'.format(*rgb)
     return '#000000'
 

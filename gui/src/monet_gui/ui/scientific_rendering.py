@@ -13,6 +13,33 @@ STATIC_LEGEND_PADDING = {
 }
 
 
+def adaptive_bar_width(axes, renderer, nominal):
+    """Cap a bar at 80 pt on ordinary plots, or 8% on very wide plots."""
+    span = abs(axes.get_xlim()[1] - axes.get_xlim()[0])
+    if axes.bbox.width <= 0:
+        return nominal
+    # Leave space for sparse categories even in compact plots. On a very wide
+    # axes, a modest proportional cap keeps the marks visible at full size.
+    maximum = min(max(renderer.points_to_pixels(80) / axes.bbox.width, .08), .22)
+    return min(nominal, span * maximum)
+
+
+class AdaptiveBar(Rectangle):
+    """A centered categorical bar, sized against the final draw geometry."""
+
+    def __init__(self, position, bottom, height, **kwargs):
+        self.position = position
+        super().__init__((position - .31, bottom), .62, height, **kwargs)
+        self.sticky_edges.y.append(bottom)
+
+    def draw(self, renderer):
+        width = adaptive_bar_width(self.axes, renderer, .62)
+        if width != self.get_width():
+            self.set_x(self.position - width / 2)
+            self.set_width(width)
+        super().draw(renderer)
+
+
 def apply_legend_visibility(axes, visible, plot_id):
     legend = axes.get_legend()
     if legend is not None:
@@ -31,21 +58,22 @@ def axis_float(value) -> float | None:
 
 
 def capacity_segments(axes, index, satisfied, underprovisioned, color, *, first_run=False):
-    first = axes.bar(index, float(satisfied), width=0.62, color=color,
-             edgecolor=color, linewidth=0.0,
-             label="Satisfied requested" if first_run else "_nolegend_")[0]
-    second = axes.bar(index, float(underprovisioned), bottom=float(satisfied),
-              width=0.62, facecolor="none", hatch="//",
-              edgecolor=color, linewidth=0.8, linestyle="-",
-              label="Underprovisioned" if first_run else "_nolegend_")[0]
+    first = axes.add_patch(AdaptiveBar(index, 0, float(satisfied), facecolor=color,
+                           edgecolor=color, linewidth=0.0,
+                           label="Satisfied requested" if first_run else "_nolegend_"))
+    second = axes.add_patch(AdaptiveBar(index, float(satisfied), float(underprovisioned),
+                            facecolor="none", hatch="//", edgecolor=color, linewidth=0.8,
+                            linestyle="-", label="Underprovisioned" if first_run else "_nolegend_"))
     return first, second
 
 
-def capacity_axes(axes, unit, presentation=None):
+def capacity_axes(axes, unit, run_count, presentation=None):
     from monet_gui.plot_presentation_config import resolve_presentation
     presentation = presentation or resolve_presentation('demand_capacity_tbps' if unit=='Tbps' else 'demand_capacity_percent')
     apply_presentation(axes,presentation)
     axes.set_title(axes.get_title(),pad=38)
+    axes.autoscale_view()
+    axes.set_xlim(.45, run_count + .55)
     axes.set_ylim(0, 100 if unit == "%" else None)
     labels=presentation.legend_labels if presentation else ('Satisfied requested','Underprovisioned')
     axes.legend(handles=[Patch(facecolor=SATISFIED_COLOR, linewidth=0, label=labels[0]),
@@ -254,10 +282,9 @@ def bitrate_segments(axes, index, categories):
     bars = []
     positive = [i for i, count in enumerate(categories) if count > 0]
     for category, count in enumerate(categories):
-        bar = axes.bar(index, count, bottom=bottom, width=0.62,
-               color=CATEGORY_COLORS[category], edgecolor="none",
-               linewidth=0,
-               label=BITRATE_INTERVAL_LABELS[category] if index == 1 else "_nolegend_")[0]
+        bar = axes.add_patch(AdaptiveBar(index, bottom, count,
+                             facecolor=CATEGORY_COLORS[category], edgecolor="none", linewidth=0,
+                             label=BITRATE_INTERVAL_LABELS[category] if index == 1 else "_nolegend_"))
         if count > 0:
             bar.set_path_effects([_SegmentGap(axes, category != positive[0],
                        category != positive[-1])])

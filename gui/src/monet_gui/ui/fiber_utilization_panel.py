@@ -3,7 +3,6 @@
 from monet_gui.ui.scientific_rendering import axis_float, link_boxes, style_link_box
 from monet_gui.plot_presentation_config import resolve_presentation
 from monet_gui.ui.scientific_rendering import apply_presentation
-from matplotlib.figure import Figure
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
@@ -11,7 +10,7 @@ from monet_gui.application.active_runs import ActiveRuns
 from monet_gui.application.fiber_data import FiberResults
 from monet_gui.ui.plot_refresh import excluded_details, labelled_notes
 from monet_gui.ui.plot_common import PlotNavigationToolbar, PlotStatus, run_legend_labels, run_display_labels, inspection_identity
-from monet_gui.ui.plot_presentation import ResponsivePlotCanvas
+from monet_gui.ui.plot_presentation import ResponsivePlotCanvas, live_plot_figure
 from monet_gui.ui.box_inspection import box_summary_hit, rendered_box_summary, statistical_details
 
 
@@ -27,7 +26,7 @@ class FiberUtilizationPanel(QWidget):
         self._inspection_appearances = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 8)
-        self.figure = Figure(figsize=(8, 5), layout="constrained")
+        self.figure = live_plot_figure(figsize=(8, 5))
         self.canvas = ResponsivePlotCanvas(self.figure)
         self.toolbar = PlotNavigationToolbar(self.canvas, self)
         self.canvas.mpl_connect("motion_notify_event", self._on_hover)
@@ -117,7 +116,7 @@ class FiberUtilizationPanel(QWidget):
                   zip(selection.runs, run_legend_labels(selection.runs, self.active_runs), strict=True)}
         omitted = labelled_notes(self._omitted_notes, labels)
         if self.box_artists is None:
-            self.status_label.setText("; ".join(omitted + excluded))
+            self.status_label.setText("; ".join(omitted + excluded), warning=bool(omitted + excluded))
             return
         self._included = tuple((summary, labels[summary.run.directory], values, unplottable)
                                for summary, _, values, unplottable in self._included)
@@ -132,12 +131,12 @@ class FiberUtilizationPanel(QWidget):
         self.canvas.presentation.set_box_legend(axes,self.presentation.legend_labels)
         self.canvas.presentation.set_population_caption(axes,'fiber_utilization_box',self.presentation.population_text)
         apply_presentation(axes,self.presentation)
-        self.canvas.presentation.set_ticks(axes, run_display_labels(
-            [summary for summary, _, _, _ in included], self.active_runs))
-        for index, (summary, _, _, _) in enumerate(included):
-            color = self.canvas.appearance.series_color(self.active_runs.appearance(summary.run).color)
+        summaries = [summary for summary, _, _, _ in included]
+        colors = [self.canvas.appearance.series_color(self.active_runs.appearance(summary.run).color)
+                  for summary in summaries]
+        for index, color in enumerate(colors):
             style_link_box(self.box_artists, index, color)
-            axes.get_xticklabels()[index].set_color(color)
+        self.canvas.presentation.set_ticks(axes, run_display_labels(summaries, self.active_runs), colors)
 
     def _set_status(self, selection, included, omitted, excluded):
         details = []
@@ -159,7 +158,10 @@ class FiberUtilizationPanel(QWidget):
             note += " Excluded runs: " + "; ".join(excluded)
         note += "\n" + statistical_details(self.box_artists, [label for _, label, _, _ in included],
                                             unit=self.presentation.unit)
-        self.status_label.setText(note + ("\n" + self.presentation.details_text if self.presentation.details_text else ""))
+        warning = bool(omitted or excluded or any(
+            self._missing_counts[summary.run.directory] or unplottable for summary, _, _, unplottable in included))
+        self.status_label.setText(note + ("\n" + self.presentation.details_text if self.presentation.details_text else ""),
+                                  warning=warning)
 
     def _on_hover(self, event):
         if (self._rendered_selection is None or self.box_artists is None
@@ -197,4 +199,4 @@ class FiberUtilizationPanel(QWidget):
         self.toolbar.hide()
         self.message_label.setText(message)
         self.message_label.show()
-        self.status_label.setText("; ".join(details))
+        self.status_label.setText("; ".join(details), warning=bool(details))

@@ -1,8 +1,9 @@
 """Offline geographic topology diagram with selection, independent of run data."""
 
 import math
+from collections import defaultdict
 
-from PyQt6.QtCore import QPointF, QRectF, QSignalBlocker, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QPointF, QRectF, QSignalBlocker, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPainterPathStroker, QPen, QPolygonF
 from PyQt6.QtWidgets import (QApplication, QGraphicsEllipseItem, QGraphicsItem, QGraphicsPathItem,
                              QGraphicsPolygonItem, QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsView,
@@ -12,6 +13,33 @@ from monet_gui.application.topology import Topology
 from monet_gui.ui.scientific_palette import MISSING_COLOR, ZERO_SPREAD_NOTE
 
 _GEOMETRY_TOOLTIP = 3
+
+
+class _ObstacleGrid:
+    """Conservative viewport buckets for the exact arrow collision tests."""
+
+    def __init__(self):
+        self._buckets = defaultdict(set)
+        self._cells = {}
+
+    @staticmethod
+    def _cover(rect):
+        size = 32
+        columns = range(math.floor(rect.left() / size), math.floor(rect.right() / size) + 1)
+        rows = range(math.floor(rect.top() / size), math.floor(rect.bottom() / size) + 1)
+        return {(column, row) for column in columns for row in rows}
+
+    def update(self, key, rect):
+        cells = self._cover(rect)
+        previous = self._cells.get(key, set())
+        for cell in previous - cells:
+            self._buckets[cell].remove(key)
+        for cell in cells - previous:
+            self._buckets[cell].add(key)
+        self._cells[key] = cells
+
+    def nearby(self, rect):
+        return {key for cell in self._cover(rect) for key in self._buckets.get(cell, ())}
 
 
 def _link_render_dimensions(zoom):
@@ -162,6 +190,19 @@ class _DirectedLinkItem(QGraphicsPathItem):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawPath(self.path())
 
+    def use_export_strokes(self):
+        # Express the fitted widths in scene units so higher DPI scales the
+        # lines and hollow arrows along with their neighboring markers.
+        pen = self.pen()
+        pen.setCosmetic(False)
+        pen.setWidthF(pen.widthF() / self._pixel_scale)
+        super().setPen(pen)
+        arrow_pen = self.arrow_item.pen()
+        if arrow_pen.style() != Qt.PenStyle.NoPen:
+            arrow_pen.setCosmetic(False)
+            arrow_pen.setWidthF(arrow_pen.widthF() / self._pixel_scale)
+            self.arrow_item.setPen(arrow_pen)
+
     def shape(self):
         stroker = QPainterPathStroker()
         stroker.setWidth(7 / self._pixel_scale)
@@ -202,7 +243,7 @@ class _NodeLabel(QGraphicsSimpleTextItem):
 class NetworkView(QGraphicsView):
     # None, ("node", node_id), or ("link", original_directed_link_id).
     selection_changed = pyqtSignal(object)
-    viewport_scrolled = pyqtSignal()
+    overlay_layout_requested = pyqtSignal()
     MIN_ZOOM = 0.5
     MAX_ZOOM = 8.0
 
@@ -223,6 +264,10 @@ class NetworkView(QGraphicsView):
         self._node_radius_scene = None
         self._labels_visible = True
         self._label_slots = {}
+        self._label_overlays = ()
+        self._overlay_timer = QTimer(self)
+        self._overlay_timer.setSingleShot(True)
+        self._overlay_timer.timeout.connect(self._layout_labels)
         self._metric_element = None
         self._metric_colors = {}
         self._identity_colors = None
@@ -427,9 +472,16 @@ class NetworkView(QGraphicsView):
         # Work in viewport pixels; labels are laid out afterwards around arrows.
         transform = self.viewportTransform()
         markers = [transform.map(item.mapToScene(item.shape())) for item in self.node_items.values()]
+        marker_grid = _ObstacleGrid()
+        for index, marker in enumerate(markers):
+            marker_grid.update(index, marker.boundingRect())
         targets = {link_id: transform.map(item.arrow_item.shape()) for link_id, item in self.link_items.items()}
-        centers = {link_id: transform.map(sum(item.arrowhead, QPointF()) / 3)
-                   for link_id, item in self.link_items.items()}
+        probes = {}
+        arrow_grid = _ObstacleGrid()
+        for link_id, item in self.link_items.items():
+            center = transform.map(sum(item.arrowhead, QPointF()) / 3)
+            probes[link_id] = QRectF(center.x() - 1.5, center.y() - 1.5, 3, 3)
+            arrow_grid.update(link_id, targets[link_id].boundingRect().united(probes[link_id]))
         for link_id, item in self.link_items.items():
             best, fewest = item.arrow_fraction, (math.inf, math.inf, math.inf)
             candidates = (item.arrow_fraction, 0.62, 0.45, 0.75, 0.3, 0.85,
@@ -440,11 +492,15 @@ class NetworkView(QGraphicsView):
                 center = transform.map(sum(item.arrowhead, QPointF()) / 3)
                 probe = QRectF(center.x() - 1.5, center.y() - 1.5, 3, 3)
                 arrow = transform.map(item.arrow_item.shape())
-                obstacles = (sum(marker.contains(center) for marker in markers),
-                             sum(marker.intersects(probe) for marker in markers),
-                             sum(target.intersects(probe) or arrow.intersects(
-                                 QRectF(centers[other_id].x() - 1.5, centers[other_id].y() - 1.5, 3, 3))
-                                 for other_id, target in targets.items() if other_id != link_id))
+                near_markers = marker_grid.nearby(probe)
+                near_arrows = arrow_grid.nearby(arrow.boundingRect().united(probe))
+                near_arrows.discard(link_id)
+                obstacles = (
+                    sum(markers[index].contains(center) for index in near_markers),
+                    sum(markers[index].intersects(probe) for index in near_markers),
+                    sum(targets[other_id].intersects(probe) or arrow.intersects(probes[other_id])
+                        for other_id in near_arrows),
+                )
                 if obstacles < fewest:
                     best, fewest = percent, obstacles
                 if obstacles == (0, 0, 0):
@@ -452,7 +508,9 @@ class NetworkView(QGraphicsView):
             item.set_arrow_at(best)
             item.arrow_fraction = best
             targets[link_id] = transform.map(item.arrow_item.shape())
-            centers[link_id] = transform.map(sum(item.arrowhead, QPointF()) / 3)
+            center = transform.map(sum(item.arrowhead, QPointF()) / 3)
+            probes[link_id] = QRectF(center.x() - 1.5, center.y() - 1.5, 3, 3)
+            arrow_grid.update(link_id, targets[link_id].boundingRect().united(probes[link_id]))
 
     def _on_selection_changed(self):
         selected = self.scene().selectedItems()
@@ -469,8 +527,8 @@ class NetworkView(QGraphicsView):
             if item is None:
                 continue
             self._style_item(item)
-        self._update_labels()
         self.selection_changed.emit(current.data(1) if current is not None else None)
+        self._layout_labels()
 
     def set_metric_colors(self, element=None, colors=None, *, mark_missing=False, identity_colors=None,
                           zero_spreads=()):
@@ -527,6 +585,36 @@ class NetworkView(QGraphicsView):
         if not self._labels_ready:
             return
         self._update_links()
+        self._layout_labels()
+
+    def set_label_overlays(self, *overlays):
+        self._label_overlays = overlays
+        for overlay in overlays:
+            overlay.installEventFilter(self)
+        self._layout_labels()
+
+    def eventFilter(self, watched, event):
+        if (watched in self._label_overlays
+                and event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Hide)):
+            self._overlay_timer.start(0)
+        return super().eventFilter(watched, event)
+
+    def selected_overlay_geometry(self):
+        item = self._selected_item
+        transform = self.viewportTransform()
+        if isinstance(item, _DirectedLinkItem):
+            target = transform.map(item.arrow_item.shape()).boundingRect()
+            return target.adjusted(-3, -3, 3, 3), transform.map(item.shape())
+        if item is not None:
+            marker = transform.mapRect(item.sceneBoundingRect()).adjusted(-3, -3, 3, 3)
+            return marker, None
+        return QRectF(), None
+
+    def _layout_labels(self):
+        self._overlay_timer.stop()
+        self.overlay_layout_requested.emit()
+        if not self._labels_ready:
+            return
         if not self._labels_visible:
             for label in self.label_items.values():
                 label.hide()
@@ -541,6 +629,8 @@ class NetworkView(QGraphicsView):
             transform.map(item.arrowhead).boundingRect().adjusted(-2, -2, 2, 2)
             for item in self.link_items.values()
         ]
+        occupied.extend(QRectF(overlay.geometry()).adjusted(-2, -2, 2, 2)
+                        for overlay in self._label_overlays if overlay.isVisible())
         selected = (self._selected_item.data(0) if self._selected_item is not None
                     and self._selected_item.data(1)[0] == "node" else None)
         for node_id in sorted(self.label_items, key=lambda identifier: (identifier != selected, identifier)):
@@ -593,6 +683,24 @@ class NetworkView(QGraphicsView):
         self._label_slots.clear()
         self._update_labels()
 
+    def detached_copy(self, size):
+        """Build the fitted export scene with the same geometry and presented colors."""
+        view = NetworkView(None)
+        view.setFont(self.font())
+        view.resize(size)
+        # The detached view stays hidden, so size its viewport before fitting.
+        view.viewport().resize(size)
+        view.set_labels_visible(self._labels_visible)
+        view.set_topology(self.topology)
+        view.set_metric_colors(self._metric_element, self._metric_colors.copy(),
+                               mark_missing=self._mark_missing,
+                               identity_colors=(self._identity_colors.copy()
+                                                if self._identity_colors is not None else None),
+                               zero_spreads=tuple(self._zero_spreads))
+        for item in view.link_items.values():
+            item.use_export_strokes()
+        return view
+
     def wheelEvent(self, event):
         delta = event.angleDelta().y() or event.pixelDelta().y()
         if not delta:
@@ -614,7 +722,6 @@ class NetworkView(QGraphicsView):
     def scrollContentsBy(self, dx, dy):
         super().scrollContentsBy(dx, dy)
         self._update_labels()
-        self.viewport_scrolled.emit()
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:

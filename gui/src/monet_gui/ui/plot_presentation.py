@@ -6,18 +6,28 @@ new size. It has no run-model subscription, reader, statistics, or redraw timer.
 
 from hashlib import sha256
 
+from matplotlib import rcParams
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib.figure import Figure
+from PyQt6 import sip
 from PyQt6.QtGui import QCursor
 from PyQt6.QtWidgets import QToolTip
-from monet_gui.plot_presentation_config import PlotAppearance
+from monet_gui.plot_presentation_config import PlotAppearance, run_label_color
 from monet_gui.ui.scientific_rendering import apply_legend_visibility
+from monet_gui.ui.theme import interface_size_factor
+
+
+def live_plot_figure(*, figsize=None):
+    # QtAgg uses the full widget DPR for its pixel buffer and input.
+    # Keep scientific points at the system scale when interface chrome grows.
+    return Figure(figsize=figsize, dpi=rcParams['figure.dpi'] / interface_size_factor(), layout='constrained')
 
 
 def _width(text, renderer, font):
     return renderer.get_text_width_height_descent(text, font, ismath=False)[0]
 
 
-def _wrap(text, width, renderer, font):
+def _wrap(text, width, renderer, font, *, break_long_words=False):
     """Wrap at word boundaries without shortening scientific text or units."""
     lines = []
     for paragraph in text.split('\n'):
@@ -26,9 +36,15 @@ def _wrap(text, width, renderer, font):
             candidate = f'{line} {word}' if line else word
             if line and _width(candidate, renderer, font) > width:
                 lines.append(line)
-                line = word
-            else:
-                line = candidate
+                candidate = word
+            while break_long_words and len(candidate) > 1 and _width(candidate, renderer, font) > width:
+                # User labels can have a single token wider than the figure.
+                length = 1
+                while length < len(candidate) and _width(candidate[:length + 1], renderer, font) <= width:
+                    length += 1
+                lines.append(candidate[:length])
+                candidate = candidate[length:]
+            line = candidate
         lines.append(line)
     return '\n'.join(lines)
 
@@ -70,11 +86,11 @@ def _fit_labels(labels, budget, renderer, font):
 class ResponsivePlotCanvas(FigureCanvasQTAgg):
     """A Qt canvas with a small pre-layout text hook, not a plotting base class."""
 
-    def __init__(self, figure):
+    def __init__(self, figure, *, compact_axis_labels=False):
         super().__init__(figure)
         self.appearance = PlotAppearance()
         self.plot_id = None
-        self.presentation = PlotPresentation(self)
+        self.presentation = PlotPresentation(self, compact_axis_labels=compact_axis_labels)
         self.mpl_connect("figure_leave_event", self.clear_hover_tooltip)
 
     def draw(self):
@@ -101,20 +117,32 @@ class ResponsivePlotCanvas(FigureCanvasQTAgg):
     def clear_hover_tooltip(self, _event=None):
         self.set_hover_tooltip("")
 
+    def _draw_idle(self):
+        if sip.isdeleted(self) or not self.isVisible():
+            self._draw_pending = False
+            return
+        super()._draw_idle()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.draw_idle()
+
     def hideEvent(self, event):
         self.clear_hover_tooltip()
         super().hideEvent(event)
 
 
 class PlotPresentation:
-    def __init__(self, canvas):
+    def __init__(self, canvas, *, compact_axis_labels=False):
         self.canvas = canvas
+        self.compact_axis_labels = compact_axis_labels
         self.status = None
         self.clear()
 
     def clear(self):
         self.axes = None
         self.labels = ()
+        self.label_colors = ()
         self.annotations = ()
         self.box_legend = None
         self.violin_legend = None
@@ -124,11 +152,12 @@ class PlotPresentation:
         if self.status is not None:
             self.status.set_presentation_details('')
 
-    def set_ticks(self, axes, labels):
+    def set_ticks(self, axes, labels, colors):
         self._set_axes(axes)
         # Panels supply the existing final count annotation as a separate line.
         parts = [label.rsplit('\n', 1) for label in labels]
         self.labels = tuple(part[0] for part in parts)
+        self.label_colors = tuple(map(run_label_color, colors))
         self.annotations = tuple(part[1] if len(part) == 2 else '' for part in parts)
         self.apply()
 
@@ -174,7 +203,8 @@ class PlotPresentation:
         original, presented = self._scientific_text.get(artist, (current, current))
         if current != presented:
             original = current  # A panel supplied a new scientific title/label.
-        wrapped = _wrap(original, budget, renderer, artist.get_fontproperties())
+        wrapped = _wrap(original, budget, renderer, artist.get_fontproperties(),
+                        break_long_words=self.compact_axis_labels)
         if wrapped != current:
             artist.set_text(wrapped)
         self._scientific_text[artist] = (original, wrapped)
@@ -196,9 +226,10 @@ class PlotPresentation:
             if texts != [tick.get_text() for tick in ticks]:
                 axes.set_xticklabels(texts)
             # Bounded horizontal labels avoid spending scarce height on rotation.
-            for tick in axes.get_xticklabels():
+            for tick, color in zip(axes.get_xticklabels(), self.label_colors, strict=True):
                 tick.set_rotation(0)
                 tick.set_parse_math(False)
+                tick.set_color(color)
         visible = self.canvas.appearance.show_legend
         if self.box_legend is not None:
             if visible:
@@ -215,6 +246,11 @@ class PlotPresentation:
         self._scientific_label(axes.title, max(100, width - 90), renderer)
         # Leave room for title, ticks/counts and axis padding. Wrap only when the
         # original rotated label exceeds the remaining vertical text budget.
-        self._scientific_label(axes.yaxis.label, max(65, height - 75), renderer)
+        if self.compact_axis_labels:
+            scale = self.canvas.devicePixelRatioF() / interface_size_factor()
+            self._scientific_label(axes.xaxis.label, max(90 * scale, width - 110 * scale), renderer)
+            self._scientific_label(axes.yaxis.label, max(72 * scale, height - 108 * scale), renderer)
+        else:
+            self._scientific_label(axes.yaxis.label, max(65, height - 75), renderer)
         if self.status is not None:
             self.status.set_presentation_details(details)

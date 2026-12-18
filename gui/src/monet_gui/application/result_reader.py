@@ -1,11 +1,12 @@
 """Read verified MONet report structures without Qt, Docker, or metric inference."""
 
 import csv
+import os
 import re
 import stat
 from contextlib import closing
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from types import MappingProxyType
 from typing import Mapping
 
@@ -58,6 +59,16 @@ class ReportHeaderError(ResultReadError):
 
 class MissingReportColumns(ReportHeaderError):
     """Known header names with a required subset missing."""
+
+
+def csv_relative_path(value):
+    """Portable literal path to a CSV within one simulation's reports."""
+    if not isinstance(value, str) or not value.isprintable() or '\\' in value or ':' in value:
+        raise ResultReadError("Enter a CSV path relative to the reports directory.")
+    path = PurePosixPath(value)
+    if path.is_absolute() or '..' in path.parts or path.as_posix() != value or path.suffix.lower() != '.csv':
+        raise ResultReadError("Enter a CSV path relative to the reports directory.")
+    return path
 
 
 @dataclass(frozen=True)
@@ -135,6 +146,38 @@ class ResultReader:
             return self._csv_cache[relative]
         return self._parse_csv(relative, expected=tuple(header.split(",")))
 
+    def csv_paths(self):
+        self.check_current()
+        paths = []
+        for directory, folders, filenames in self.reports_dir.walk(follow_symlinks=False):
+            folders[:] = [name for name in folders if not (directory / name).is_junction()]
+            for name in filenames:
+                relative = (directory / name).relative_to(self.reports_dir).as_posix()
+                if Path(name).suffix.lower() == '.csv':
+                    try:
+                        self.exploration_csv_path(relative)
+                    except ResultReadError:
+                        continue
+                    paths.append(relative)
+        self.check_current()
+        return tuple(sorted(paths, key=lambda path: (path.casefold(), path)))
+
+    def exploration_csv_path(self, relative):
+        path = self.reports_dir
+        for part in csv_relative_path(relative).parts:
+            path /= part
+            if path.is_symlink() or path.is_junction():
+                raise ResultReadError(f'{relative}: linked report paths are unavailable.')
+        return self._path(relative)
+
+    def exploration_records(self, relative):
+        """Stream a CSV header and cells without a scientific schema."""
+        self.check_current()
+        path = self.exploration_csv_path(relative)
+        with closing(self._csv_records(path, encoding='utf-8-sig', identity=path.stat())) as records:
+            yield from records
+        self.check_current()
+
     def _parse_csv(self, relative, *, expected=None, fields=None):
         # Shared bounded-path/CSV infrastructure. Mapped callers validate their
         # metadata before supplying field declarations; legacy reads stay strict.
@@ -150,9 +193,18 @@ class ResultReader:
             self._csv_cache[relative] = report
         return report
 
-    def _csv_records(self, path, *, expected=None, fields=None):
+    def _csv_records(self, path, *, expected=None, fields=None, encoding='utf-8', identity=None):
+        def open_report(filename, flags):
+            return os.open(filename, flags | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_NONBLOCK', 0))
+
         try:
-            with path.open("r", encoding="utf-8", newline="") as file:
+            stream = (path.open("r", encoding=encoding, newline="") if identity is None
+                      else open(path, "r", encoding=encoding, newline="", opener=open_report))
+            with stream as file:
+                if identity is not None:
+                    opened = os.fstat(file.fileno())
+                    if not stat.S_ISREG(opened.st_mode) or not os.path.samestat(identity, opened):
+                        raise InvalidReport(f'{path}: report changed while opening.')
                 reader = csv.reader(file, strict=True)
                 columns = next(reader, None)
                 if not columns:

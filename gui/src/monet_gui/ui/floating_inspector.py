@@ -1,8 +1,8 @@
 """Small viewport-anchored controls for the Network Inspector."""
 
-from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import QFrame, QLabel, QPushButton, QScrollArea, QVBoxLayout
-from monet_gui.ui.theme import information_icon
+from monet_gui.ui.theme import BACKGROUND, BLUE, BORDER, FOCUS, HOVER, NAVY, RADIUS, SELECTED, SURFACE, information_icon
 
 
 class FloatingInspector(QFrame):
@@ -13,21 +13,23 @@ class FloatingInspector(QFrame):
         super().__init__(viewport)
         self.viewport = viewport
         self._expanded = False
+        self._corner = 0
         self.setObjectName("floatingInspector")
-        self.setStyleSheet("""
-            QFrame#floatingInspector {
-                background: #ffffff; border: 1px solid #c9d1d9; border-radius: 7px;
-            }
-            QFrame#floatingInspector QPushButton {
-                background: #f8fafc; border: 1px solid #dce4eb; border-radius: 4px;
-                color: #285f88; text-align: left; padding: 3px 6px;
-            }
-            QFrame#floatingInspector QPushButton:hover { background: #edf3f8; }
-            QFrame#floatingInspector QPushButton:focus { border: 1px solid #3977a4; }
+        self.setStyleSheet(f"""
+            QFrame#floatingInspector {{
+                background: {SURFACE}; border: 1px solid {BORDER}; border-radius: {RADIUS + 1}px;
+            }}
+            QFrame#floatingInspector QPushButton {{
+                background: {BACKGROUND}; border: 1px solid {BORDER}; border-radius: 4px;
+                color: {BLUE}; text-align: left; padding: 3px 6px;
+            }}
+            QFrame#floatingInspector QPushButton:hover {{ background: {HOVER}; }}
+            QFrame#floatingInspector QPushButton:pressed {{ background: {SELECTED}; }}
+            QFrame#floatingInspector QPushButton:focus {{ border-color: {FOCUS}; }}
             QFrame#floatingInspector QScrollArea,
-            QFrame#floatingInspector QScrollArea QWidget {
-                background: #ffffff; color: #263b50; border: 0;
-            }
+            QFrame#floatingInspector QScrollArea QWidget {{
+                background: {SURFACE}; color: {NAVY}; border: 0;
+            }}
         """)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 6, 8, 6)
@@ -71,25 +73,27 @@ class FloatingInspector(QFrame):
         self.section.setToolTip(tooltip)
         self.body.setText(body)
         self.body.setToolTip(tooltip or body)
-        self.reposition()
+        self._resize_to_fit()
 
     def set_expanded(self, expanded):
+        if expanded != self._expanded:
+            self._corner = 0
         self._expanded = expanded
         self.open_button.setVisible(not expanded)
         for widget in (self.title, self.scroll, self.details_button):
             widget.setVisible(expanded)
-        self.reposition()
+        self._resize_to_fit()
 
     def eventFilter(self, watched, event):
         if watched is self.viewport and event.type() == QEvent.Type.Resize:
-            self.reposition()
+            self._resize_to_fit()
         return super().eventFilter(watched, event)
 
-    def reposition(self):
+    def _resize_to_fit(self):
         width = self.viewport.width()
         height = self.viewport.height()
         if self._expanded:
-            self.setFixedWidth(min(310, max(170, width - 24)))
+            self.setFixedWidth(min(310, max(1, width - 24)))
             layout = self.layout()
             margins = layout.contentsMargins()
             content_width = self.width() - margins.left() - margins.right()
@@ -109,4 +113,23 @@ class FloatingInspector(QFrame):
             self.setMaximumWidth(16777215)
             self.adjustSize()
         self.adjustSize()
-        self.move(max(0, width - self.width() - 12), max(0, min(12, height - self.height())))
+
+    def place(self, legend, target, route):
+        """Keep the current corner while it offers an equally clear view."""
+        horizontal_space = max(0, self.viewport.width() - self.width())
+        vertical_space = max(0, self.viewport.height() - self.height())
+        left, top = min(12, horizontal_space // 2), min(12, vertical_space // 2)
+        right, bottom = horizontal_space - left, vertical_space - top
+        corners = ((right, top), (left, top), (right, bottom), (left, bottom))
+
+        def score(corner):
+            rect = QRectF(*corners[corner], self.width(), self.height())
+            target_overlap = rect.intersected(target)
+            legend_overlap = rect.intersected(legend)
+            return (target_overlap.width() * target_overlap.height(),
+                    legend_overlap.width() * legend_overlap.height(),
+                    route is not None and route.intersects(rect),
+                    corner != self._corner)
+
+        self._corner = min(range(len(corners)), key=score)
+        self.move(*corners[self._corner])

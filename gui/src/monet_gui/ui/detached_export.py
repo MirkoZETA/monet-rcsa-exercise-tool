@@ -1,6 +1,6 @@
 """Internal built-in scientific rendering. Immutable inputs, ordinary Matplotlib figures, no Qt canvas."""
 from dataclasses import dataclass
-from monet_gui.plot_presentation_config import PlotAppearance, PlotPresentation, resolve_presentation
+from monet_gui.plot_presentation_config import PlotAppearance, PlotPresentation, resolve_presentation, run_label_color
 from textwrap import fill
 from matplotlib.figure import Figure
 from monet_gui.ui.scientific_explanations import ViolinPlotLegend, PercentDifferenceCaption, PopulationCaption, POPULATION_CAPTIONS
@@ -145,7 +145,7 @@ def _render_export(snapshot, figure):
             capacity_segments(axes, index, satisfied, under, series.color, first_run=index == 1)
             if satisfied == 0 and under == 0:
                 axes.scatter([index], [0], s=22, color=series.color, zorder=3)
-        capacity_axes(axes, 'Tbps' if key == 'demand_capacity_tbps' else '%', presentation)
+        capacity_axes(axes, 'Tbps' if key == 'demand_capacity_tbps' else '%', len(snapshot.series), presentation)
     elif key == 'lightpath_bitrate_groups':
         for index, series in enumerate(snapshot.series, 1):
             bitrate_segments(axes, index, series.values)
@@ -191,7 +191,8 @@ def _render_export(snapshot, figure):
     # Preserve full names in this independent layout.
     axes.set_xticks(range(1, len(snapshot.series)+1),
                     [fill(s.label, max(14, 80//len(snapshot.series))) for s in snapshot.series])
-    for tick, series in zip(axes.get_xticklabels(), snapshot.series, strict=True):tick.set_color(series.color)
+    for tick, series in zip(axes.get_xticklabels(), snapshot.series, strict=True):
+        tick.set_color(run_label_color(series.color))
     axes.grid(axis='y', color='#dce4eb', linewidth=.7)
     axes.set_axisbelow(True)
     apply_presentation(axes,presentation)

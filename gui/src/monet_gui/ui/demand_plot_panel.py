@@ -3,11 +3,9 @@
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
-from monet_gui.ui.scientific_rendering import axis_float, capacity_segments, capacity_axes, link_boxes, style_link_box
+from monet_gui.ui.scientific_rendering import AdaptiveBar, axis_float, capacity_segments, capacity_axes, link_boxes, style_link_box
 from monet_gui.plot_presentation_config import resolve_presentation
 from monet_gui.ui.scientific_rendering import apply_presentation, demand_difference_background
-from matplotlib.figure import Figure
-from matplotlib.patches import Rectangle
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
@@ -16,7 +14,7 @@ from monet_gui.application.demand_data import DemandResults, DemandRunSummary
 from monet_gui.application.result_reader import ResultReadError
 from monet_gui.ui.plot_refresh import excluded_details, labelled_notes
 from monet_gui.ui.plot_common import PlotNavigationToolbar, PlotStatus, run_legend_labels, run_display_labels, inspection_identity
-from monet_gui.ui.plot_presentation import ResponsivePlotCanvas
+from monet_gui.ui.plot_presentation import ResponsivePlotCanvas, live_plot_figure
 from monet_gui.ui.box_inspection import box_summary_hit, rendered_box_summary, statistical_details
 
 
@@ -55,7 +53,7 @@ class DemandPlotPanel(QWidget):
         self._hover_bars = []
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 10, 12, 8)
-        self.figure = Figure(figsize=(8, 5), layout="constrained")
+        self.figure = live_plot_figure(figsize=(8, 5))
         self.canvas = ResponsivePlotCanvas(self.figure)
         self.toolbar = PlotNavigationToolbar(self.canvas, self)
         if not self._is_stacked:
@@ -157,7 +155,7 @@ class DemandPlotPanel(QWidget):
                 self.message_label.setText("No run has enough valid directional-demand data for this plot."
                                            + explanation)
                 reasons = excluded + omitted + self._rejected_details()
-            self.status_label.setText("; ".join(reasons))
+            self.status_label.setText("; ".join(reasons), warning=bool(reasons))
             return
         self._prepared = tuple(replace(item, label=labels[item.summary.run.directory])
                                for item in self._prepared)
@@ -211,7 +209,7 @@ class DemandPlotPanel(QWidget):
                                                color, first_run=index == 1)
             directory = item.summary.run.directory
             self._bar_artists[directory] = (first, second)
-            outline = Rectangle((index - 0.31, 0), 0.62,
+            outline = AdaptiveBar(index, 0,
                                 float(satisfied) + float(underprovisioned),
                                 fill=False, edgecolor=color, linewidth=2.0, zorder=3, visible=False)
             axes.add_patch(outline)
@@ -220,7 +218,7 @@ class DemandPlotPanel(QWidget):
                                      (second, directory, "Underprovisioned", underprovisioned, unit)))
             if satisfied == 0 and underprovisioned == 0:
                 self._zero_markers[directory] = axes.scatter([index], [0], s=22, color=color, zorder=3)
-        capacity_axes(axes, unit, self.presentation)
+        capacity_axes(axes, unit, len(prepared), self.presentation)
 
     def _draw_box(self, axes, prepared, period):
         data = [[float(value) for value in item.values] for item in prepared]
@@ -243,9 +241,10 @@ class DemandPlotPanel(QWidget):
                 self.canvas.presentation.set_percent_caption(axes,self.presentation.percentage_text)
         apply_presentation(axes,self.presentation)
         labels = run_display_labels([item.summary for item in prepared], self.active_runs)
-        for index, item in enumerate(prepared):
+        colors = [self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color)
+                  for item in prepared]
+        for index, (item, color) in enumerate(zip(prepared, colors, strict=True)):
             directory = item.summary.run.directory
-            color = self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color)
             if self._is_stacked:
                 first, second = self._bar_artists[directory]
                 first.set_facecolor(color)
@@ -258,9 +257,7 @@ class DemandPlotPanel(QWidget):
                 style_link_box(self._box_artists, index, color)
         if set_ticks:
             axes.set_xticks(range(1, len(prepared) + 1), labels)
-        self.canvas.presentation.set_ticks(axes, labels)
-        for tick, item in zip(axes.get_xticklabels(), prepared, strict=True):
-            tick.set_color(self.canvas.appearance.series_color(self.active_runs.appearance(item.summary.run).color))
+        self.canvas.presentation.set_ticks(axes, labels, colors)
 
     def _update_status(self, selection, prepared, omitted, excluded):
         note = f"Period {selection.period} · all reported directional demands; directions are not merged. "
@@ -298,7 +295,11 @@ class DemandPlotPanel(QWidget):
             note += "\n" + statistical_details(
                 self._box_artists, [item.label for item in prepared],
                 metric="allocated − required", unit=unit, entities="directional demands")
-        self.status_label.setText(note + ("\n" + self.presentation.details_text if self.presentation.details_text else ""))
+        warning = bool(omitted or rejected or excluded or any(
+            item.omitted_values or (self.kind == "demand_difference_percent"
+                                     and self._zero_required_counts[item.summary.run.directory]) for item in prepared))
+        self.status_label.setText(note + ("\n" + self.presentation.details_text if self.presentation.details_text else ""),
+                                  warning=warning)
 
     def _cache_rejected_details(self, runs):
         for summary in runs:
@@ -336,7 +337,7 @@ class DemandPlotPanel(QWidget):
         self.toolbar.hide()
         self.message_label.setText(message)
         self.message_label.show()
-        self.status_label.setText("; ".join(reasons))
+        self.status_label.setText("; ".join(reasons), warning=bool(reasons))
 
     def _on_hover(self, event):
         if not self._is_stacked:
