@@ -1,6 +1,7 @@
 """Scientific drawing primitives shared by live panels and detached figures; no Qt."""
 import math
 from statistics import median
+import numpy as np
 from numpy.linalg import LinAlgError
 from matplotlib.artist import Artist
 from matplotlib.lines import Line2D
@@ -14,7 +15,7 @@ STATIC_LEGEND_PADDING = {
 
 
 def adaptive_bar_width(axes, renderer, nominal):
-    """Cap a bar at 80 pt on ordinary plots, or 8% on very wide plots."""
+    """Cap a categorical mark at 80 pt or 8% of very wide axes."""
     span = abs(axes.get_xlim()[1] - axes.get_xlim()[0])
     if axes.bbox.width <= 0:
         return nominal
@@ -38,6 +39,36 @@ class AdaptiveBar(Rectangle):
             self.set_x(self.position - width / 2)
             self.set_width(width)
         super().draw(renderer)
+
+
+class _AdaptiveDistributionWidth(Artist):
+    """Resize the original horizontal geometry before the distribution is drawn."""
+
+    zorder = -1
+
+    def __init__(self, center, nominal, *, paths=(), lines=(), collections=()):
+        super().__init__()
+        self.center = center
+        self.nominal = self.width = nominal
+        self.paths = [(path, path.vertices[:, 0].copy() - center) for path in paths]
+        self.lines = [(line, np.asarray(line.get_xdata()).copy() - center) for line in lines]
+        self.collections = [(collection, collection.get_segments()) for collection in collections]
+        self.set_in_layout(False)
+
+    def draw(self, renderer):
+        width = adaptive_bar_width(self.axes, renderer, self.nominal)
+        if width == self.width:
+            return
+        factor = width / self.nominal
+        for path, offsets in self.paths:
+            path.vertices[:, 0] = self.center + factor * offsets
+        for line, offsets in self.lines:
+            line.set_xdata(self.center + factor * offsets)
+        for collection, original in self.collections:
+            segments = np.array(original, copy=True)
+            segments[..., 0] = self.center + factor * (segments[..., 0] - self.center)
+            collection.set_segments(segments)
+        self.width = width
 
 
 def apply_legend_visibility(axes, visible, plot_id):
@@ -87,9 +118,17 @@ def capacity_axes(axes, unit, run_count, presentation=None):
 
 
 def link_boxes(axes, datasets, *, positions=None):
-    return axes.boxplot(datasets, positions=range(1, len(datasets) + 1) if positions is None else positions,
-                       widths=0.55, whis=1.5, showfliers=True,
-                       patch_artist=True, manage_ticks=False)
+    default_positions = positions is None
+    positions = range(1, len(datasets) + 1) if default_positions else positions
+    artists = axes.boxplot(datasets, positions=positions, widths=0.55, whis=1.5,
+                           showfliers=True, patch_artist=True, manage_ticks=False)
+    for index, position in enumerate(positions):
+        axes.add_artist(_AdaptiveDistributionWidth(
+            position, .55, paths=[artists['boxes'][index].get_path()],
+            lines=[artists['medians'][index], *artists['caps'][2 * index:2 * index + 2]]))
+    if default_positions:
+        axes.set_xlim(.45, len(datasets) + .55)
+    return artists
 
 
 def style_link_box(artists, index, color):
@@ -113,8 +152,12 @@ def violin_fallback(numbers):
 def gsnr_violin(axes, numbers, index, fallback):
     if not fallback:
         try:
-            return axes.violinplot([numbers], positions=[index], widths=0.7,
-                                   showmedians=True, showextrema=True), False
+            artists = axes.violinplot([numbers], positions=[index], widths=0.7,
+                                      showmedians=True, showextrema=True)
+            axes.add_artist(_AdaptiveDistributionWidth(
+                index, .7, paths=[path for body in artists['bodies'] for path in body.get_paths()],
+                collections=[artists[part] for part in ('cmedians', 'cmins', 'cmaxes')]))
+            return artists, False
         except (ArithmeticError, ValueError, LinAlgError):
             pass
     return axes.scatter([index], [median(numbers)], marker="D", s=44, zorder=3), True

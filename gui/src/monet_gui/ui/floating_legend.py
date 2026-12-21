@@ -280,7 +280,7 @@ class FloatingLegend(QFrame):
     def reposition(self):
         width, height = self.viewport.width(), self.viewport.height()
         margin = self._viewport_margin()
-        card_width = min(330, max(1, width - 2 * margin))
+        card_width = min(330, max(150, int(width * .36)), max(1, width - 2 * margin))
         if self.width() != card_width:
             self.setFixedWidth(card_width)
         if self._expanded:

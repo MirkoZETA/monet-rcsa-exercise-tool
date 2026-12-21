@@ -2,9 +2,10 @@
 
 import math
 from collections import defaultdict
+from itertools import combinations
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, QSignalBlocker, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPainterPathStroker, QPen, QPolygonF
+from PyQt6.QtGui import QBrush, QColor, QFont, QPainter, QPainterPath, QPainterPathStroker, QPen, QPolygonF, QTransform
 from PyQt6.QtWidgets import (QApplication, QGraphicsEllipseItem, QGraphicsItem, QGraphicsPathItem,
                              QGraphicsPolygonItem, QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsView,
                              QFrame)
@@ -256,6 +257,7 @@ class NetworkView(QGraphicsView):
         self.preserve_selection_on_empty_click = False
         self._zoom = 1.0
         self._navigated = False
+        self._fitting = False
         self._pan_position = None
         self._left_press = None
         self._labels_ready = False
@@ -267,7 +269,7 @@ class NetworkView(QGraphicsView):
         self._label_overlays = ()
         self._overlay_timer = QTimer(self)
         self._overlay_timer.setSingleShot(True)
-        self._overlay_timer.timeout.connect(self._layout_labels)
+        self._overlay_timer.timeout.connect(self._overlays_changed)
         self._metric_element = None
         self._metric_colors = {}
         self._identity_colors = None
@@ -599,6 +601,12 @@ class NetworkView(QGraphicsView):
             self._overlay_timer.start(0)
         return super().eventFilter(watched, event)
 
+    def _overlays_changed(self):
+        if self._navigated:
+            self._layout_labels()
+        else:
+            self._fit_view()
+
     def selected_overlay_geometry(self):
         item = self._selected_item
         transform = self.viewportTransform()
@@ -679,9 +687,59 @@ class NetworkView(QGraphicsView):
         """Reset navigation without changing the current topology selection."""
         self._zoom = 1.0
         self._navigated = False
-        self.fitInView(self._network_rect, Qt.AspectRatioMode.KeepAspectRatio)
         self._label_slots.clear()
-        self._update_labels()
+        self._fit_view()
+
+    def _fit_view(self):
+        if self._fitting:
+            return
+        self._fitting = True
+        try:
+            self.fitInView(self._network_rect, Qt.AspectRatioMode.KeepAspectRatio)
+            self._update_labels()
+            if self._fit_around_overlays():
+                self._update_labels()
+        finally:
+            self._fitting = False
+
+    def _fit_around_overlays(self):
+        """Keep the normal fit when clear, otherwise use the largest clear area."""
+        if not self.node_items or not self._label_overlays:
+            return False
+        viewport = QRectF(self.viewport().rect()).adjusted(4, 4, -4, -4)
+        overlays = [QRectF(card.geometry()).adjusted(-4, -4, 4, 4).intersected(viewport)
+                    for card in self._label_overlays if card.isVisible()]
+        transform = self.viewportTransform()
+        targets = [transform.mapRect(item.sceneBoundingRect()) for item in self.node_items.values()]
+        targets.extend(transform.map(item.arrowhead).boundingRect() for item in self.link_items.values())
+        if not any(target.intersects(card) for target in targets for card in overlays):
+            return False
+
+        # With at most two cards, their edges delimit all candidate free rectangles.
+        xs = sorted({viewport.left(), viewport.right(), *(x for r in overlays for x in (r.left(), r.right()))})
+        ys = sorted({viewport.top(), viewport.bottom(), *(y for r in overlays for y in (r.top(), r.bottom()))})
+        graph = self._network_rect
+        normal_scale = transform.m11()
+        origin = viewport.center()
+        best = None
+        for left, right in combinations(xs, 2):
+            for top, bottom in combinations(ys, 2):
+                area = QRectF(left, top, right - left, bottom - top)
+                if any(area.intersects(card) for card in overlays):
+                    continue
+                scale = min(normal_scale, area.width() / graph.width(), area.height() / graph.height())
+                half_width, half_height = graph.width() * scale / 2, graph.height() * scale / 2
+                center = QPointF(min(max(origin.x(), left + half_width), right - half_width),
+                                 min(max(origin.y(), top + half_height), bottom - half_height))
+                distance = math.hypot(center.x() - origin.x(), center.y() - origin.y())
+                if best is None or (scale, -distance) > best[:2]:
+                    best = (scale, -distance, center)
+        if best is None or best[0] <= 0:
+            return False
+        scale, _, center = best
+        self.setTransform(QTransform.fromScale(scale, scale))
+        self.centerOn(graph.center() + (origin - center) / scale)
+        return True
 
     def detached_copy(self, size):
         """Build the fitted export scene with the same geometry and presented colors."""
@@ -721,7 +779,10 @@ class NetworkView(QGraphicsView):
 
     def scrollContentsBy(self, dx, dy):
         super().scrollContentsBy(dx, dy)
-        self._update_labels()
+        if not self._fitting:
+            if self._labels_ready and self.isVisible() and (dx or dy):
+                self._navigated = True
+            self._update_labels()
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -790,13 +851,24 @@ class NetworkView(QGraphicsView):
         return True
 
     def resizeEvent(self, event):
-        super().resizeEvent(event)
+        # Qt can move its scrollbars while resizing a fitted view. This is
+        # geometry maintenance rather than a user pan.
+        fitting, self._fitting = self._fitting, True
+        try:
+            super().resizeEvent(event)
+        finally:
+            self._fitting = fitting
         if not self._navigated:
-            self.fitInView(self._network_rect, Qt.AspectRatioMode.KeepAspectRatio)
-        self._update_labels()
+            self._fit_view()
+        else:
+            self._update_labels()
 
     def showEvent(self, event):
-        super().showEvent(event)
+        fitting, self._fitting = self._fitting, True
+        try:
+            super().showEvent(event)
+        finally:
+            self._fitting = fitting
         if not self._navigated:
             self.fit_network()
         else:

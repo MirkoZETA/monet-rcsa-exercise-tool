@@ -93,7 +93,7 @@ class FloatingInspector(QFrame):
         width = self.viewport.width()
         height = self.viewport.height()
         if self._expanded:
-            self.setFixedWidth(min(310, max(1, width - 24)))
+            self.setFixedWidth(min(310, max(170, int(width * .34)), max(1, width - 24)))
             layout = self.layout()
             margins = layout.contentsMargins()
             content_width = self.width() - margins.left() - margins.right()
