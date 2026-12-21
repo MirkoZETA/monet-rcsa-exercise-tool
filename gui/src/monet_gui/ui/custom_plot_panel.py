@@ -1,13 +1,15 @@
 """One custom chart renderer for live panels and immutable detached exports."""
 
 from dataclasses import dataclass
-from math import floor
+from math import ceil, floor
 from textwrap import fill
 
 import numpy as np
 from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.collections import PolyCollection
 from matplotlib.figure import Figure
+from matplotlib.font_manager import FontProperties
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import FixedLocator, FuncFormatter, MaxNLocator
 from PyQt6.QtCore import Qt
@@ -20,13 +22,15 @@ from monet_gui.ui.box_inspection import box_summary_hit, rendered_box_summary
 from monet_gui.ui.box_legend import BoxPlotLegend
 from monet_gui.ui.custom_plot_builder import CHART_HELP
 from monet_gui.ui.plot_common import PlotNavigationToolbar, PlotStatus, run_display_labels, run_legend_labels
-from monet_gui.ui.plot_presentation import ResponsivePlotCanvas, live_plot_figure
+from monet_gui.ui.plot_presentation import ResponsivePlotCanvas, live_plot_figure, _wrap
 from monet_gui.ui.scientific_explanations import PopulationCaption
 from monet_gui.ui.scientific_rendering import adaptive_bar_width, link_boxes, style_link_box
 
 
 _MARKERS = ('o', '^', 's', 'D', 'v', 'P', 'X')
 _LINE_STYLES = ('-', '--', '-.', ':')
+_MARKER_NAMES = ('circle', 'up triangle', 'square', 'diamond', 'down triangle', 'plus', 'cross')
+_LINE_NAMES = ('solid', 'dashed', 'dash-dot', 'dotted')
 
 
 def chart_presentation(definition):
@@ -119,6 +123,15 @@ class _BarCollection(PolyCollection):
             self.set_verts(self.vertices)
         super().draw(renderer)
 
+    def contains_bar(self, position, x, y):
+        if y is None or not self.get_visible():
+            return False
+        left_bottom, _, right_top, _ = self.vertices[position - self.positions[0]]
+        left, baseline = left_bottom
+        right, value = right_top
+        lower, upper = sorted((baseline, value))
+        return left <= x <= right and lower < upper and lower <= y <= upper
+
 
 def _bars(axes, observations, start, baseline):
     bars = _BarCollection(observations, start, baseline)
@@ -208,23 +221,79 @@ def _style_chart(artists, snapshot, *, compact):
         for index, item in enumerate(snapshot.series):
             style_link_box(artists.boxes, index, item.color)
         return
-    labels = []
-    for index, (mark, item) in enumerate(zip(artists.marks, snapshot.series, strict=True), 1):
+    for mark, item in zip(artists.marks, snapshot.series, strict=True):
         mark.set_color(item.color)
-        label = _trim(item.label, 23) if compact else fill(item.label, 34)
-        labels.append(f'[{index}] {label} · n={item.n}')
-    if appearance.show_legend:
-        if snapshot.chart == 'bar':
-            handles = [Patch(color=item.color) for item in snapshot.series]
-        else:
-            handles = artists.marks
-        columns = min(3, max(1, (len(labels) + 3) // 4))
-        legend = axes.legend(handles, labels, loc='upper right', fontsize='small', ncols=columns,
-                             handlelength=1.4, columnspacing=.7, borderaxespad=.45)
-        for text, item in zip(legend.get_texts(), snapshot.series, strict=True):
-            text.set_parse_math(False)
-            text.set_usetex(False)
-            text.set_color(run_label_color(item.color))
+    handles = ([Patch(color=item.color) for item in snapshot.series]
+               if snapshot.chart == 'bar' else artists.marks)
+    return _SeriesLegend(axes, handles, snapshot.series, compact=compact)
+
+
+class _SeriesLegend:
+    """Keep the run key above the data, with a bounded live presentation."""
+
+    def __init__(self, axes, handles, series, *, compact):
+        self.axes = axes
+        self.handles = handles
+        self.series = series
+        self.compact = compact
+        self.font = FontProperties(size='small')
+        self.artist = None
+        self.layout = None
+
+    def _layout(self, width, height, renderer):
+        measure = lambda text: renderer.get_text_width_height_descent(text, self.font, False)[0]
+        spacing = renderer.points_to_pixels(self.font.get_size_in_points() * 3)
+        available = max(spacing * 2, width - renderer.points_to_pixels(65))
+        size = len(self.series)
+
+        def columns(labels):
+            longest = max(measure(line) for label in labels for line in label.splitlines())
+            return min(size, int(available / (longest + spacing)))
+
+        if self.compact:
+            row_height = renderer.points_to_pixels(self.font.get_size_in_points() * 1.65)
+            rows = max(1, floor(height * .15 / row_height))
+            labels = [f'[{i}] {_trim(item.label, 23)} · n={item.n}'
+                      for i, item in enumerate(self.series, 1)]
+            counts = [f'[{i}] n={item.n}' for i, item in enumerate(self.series, 1)]
+            keys = [f'[{i}]' for i in range(1, size + 1)]
+            for candidate in (labels, counts, keys):
+                count = columns(candidate)
+                if count and ceil(size / count) <= rows:
+                    return tuple(candidate), count, False
+            summary = _wrap(f'{size} simulations · Series key in Plot Info', available - spacing,
+                            renderer, self.font, break_long_words=True)
+            return (summary,), 1, True
+
+        count = min(size, max(1, int(available / renderer.points_to_pixels(150))))
+        budget = max(spacing, available / count - spacing)
+        labels = [_wrap(f'[{i}] {item.label} · n={item.n}', budget, renderer, self.font,
+                        break_long_words=True) for i, item in enumerate(self.series, 1)]
+        return tuple(labels), count, False
+
+    def apply(self, width, height, renderer, *, visible=True):
+        if not visible:
+            if self.artist is not None:
+                self.artist.set_visible(False)
+            self.axes.set_title(self.axes.get_title(), pad=6)
+            return
+        layout = self._layout(width, height, renderer)
+        if self.layout != layout:
+            labels, columns, summary = layout
+            handles = [Line2D([], [], linestyle='none')] if summary else self.handles
+            self.artist = self.axes.legend(handles, labels, loc='lower center',
+                bbox_to_anchor=(.5, 1), frameon=False, fontsize=self.font.get_size_in_points(),
+                ncols=columns, handlelength=0 if summary else 1.4, columnspacing=.7,
+                borderaxespad=.35, handletextpad=.5, labelspacing=.3, borderpad=.25)
+            for index, text in enumerate(self.artist.get_texts()):
+                text.set_parse_math(False)
+                text.set_usetex(False)
+                if not summary:
+                    text.set_color(run_label_color(self.series[index].color))
+            self.layout = layout
+        self.artist.set_visible(True)
+        padding = self.artist.get_window_extent(renderer).height / renderer.points_to_pixels(1)
+        self.axes.set_title(self.axes.get_title(), pad=padding + 8)
 
 
 def render_custom_export(snapshot, *, figsize):
@@ -233,9 +302,11 @@ def render_custom_export(snapshot, *, figsize):
     canvas = FigureCanvasAgg(figure)
     try:
         artists = _draw_chart(figure, snapshot)
-        _style_chart(artists, snapshot, compact=False)
+        legend = _style_chart(artists, snapshot, compact=False)
         axes = artists.axes
         renderer = canvas.get_renderer()
+        if legend is not None:
+            legend.apply(*figure.bbox.size, renderer, visible=snapshot.appearance.show_legend)
         if artists.boxes is not None:
             axes.set_xticks(range(1, len(snapshot.series)+1),
                             [f'{fill(item.label, max(12, 72//len(snapshot.series)))}\nn={item.n}'
@@ -344,7 +415,9 @@ class CustomPlotPanel(QWidget):
         if self.artists is not None:
             artists = self.artists
             snapshot = self.snapshot()
-            _style_chart(artists, snapshot, compact=True)
+            legend = _style_chart(artists, snapshot, compact=True)
+            if legend is not None:
+                self.canvas.presentation.set_series_legend(artists.axes, legend)
             if artists.boxes is not None:
                 items = snapshot.series
                 labels = [f'{item.label}\nn={item.n}' for item in items]
@@ -381,6 +454,14 @@ class CustomPlotPanel(QWidget):
             for index, (label, item) in enumerate(zip(run_legend_labels(selection.series, self.active_runs),
                                                       selection.series, strict=True)):
                 lines.append(f'[{index+1}] {label} · {period_label(definition, item)} · n={item.n}. {row_summary(item)}')
+                if definition.chart != 'box':
+                    color = self.canvas.appearance.series_color(self.active_runs.appearance(item.run).color)
+                    style = [color]
+                    if definition.chart in ('scatter', 'line'):
+                        style.append(_MARKER_NAMES[index % len(_MARKERS)] + ' marker')
+                    if definition.chart in ('line', 'histogram'):
+                        style.append(_LINE_NAMES[index % len(_LINE_STYLES)] + ' line')
+                    lines.append('Series appearance: ' + ', '.join(style))
                 if self.artists.boxes is not None:
                     summary = rendered_box_summary(self.artists.boxes, index)
                     if summary:
@@ -407,7 +488,7 @@ class CustomPlotPanel(QWidget):
                         tooltip = '\n'.join(summary.lines(''))
             elif artists.bars:
                 entry = artists.bars.get(index + 1)
-                if entry is not None and abs(event.xdata - (index + 1)) <= artists.marks[entry[0]].width / 2:
+                if entry is not None and artists.marks[entry[0]].contains_bar(index + 1, event.xdata, event.ydata):
                     index, category, value = entry
                     tooltip = f'{category} · {self.presentation.y_label}: {value:.6g}'
             if tooltip:

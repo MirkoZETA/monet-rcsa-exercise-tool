@@ -146,6 +146,7 @@ class PlotPresentation:
         self.annotations = ()
         self.box_legend = None
         self.violin_legend = None
+        self.series_legend = None
         self.percent_caption = None
         self.population_caption = None
         self._scientific_text = {}
@@ -176,6 +177,11 @@ class PlotPresentation:
         else:
             self.violin_legend.labels = labels or self.violin_legend.labels
             if density_text is not None:self.violin_legend.density_text = density_text
+        self.apply()
+
+    def set_series_legend(self, axes, legend):
+        self._set_axes(axes)
+        self.series_legend = legend
         self.apply()
 
     def set_percent_caption(self, axes, text=None):
@@ -238,6 +244,8 @@ class PlotPresentation:
                 axes.set_title(axes.get_title(), pad=6)
         if self.violin_legend is not None:
             self.violin_legend.apply(width, renderer, visible=visible)
+        if self.series_legend is not None:
+            self.series_legend.apply(width, height, renderer, visible=visible)
         apply_legend_visibility(axes, visible, self.canvas.plot_id)
         if self.percent_caption is not None:
             self.percent_caption.apply(width, renderer)

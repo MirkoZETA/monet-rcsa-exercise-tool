@@ -1,6 +1,6 @@
 # MONet GUI
 
-Use MONet v0.2.0 to explore how optical networks route traffic and allocate
+Use MONet v0.2.1 to explore how optical networks route traffic and allocate
 spectrum. Students can run simulations and compare results. Instructors can
 follow the same steps to prepare a classroom exercise.
 
@@ -30,7 +30,7 @@ classroom computer, ask your instructor or IT team to set up Docker and the app.
    and available to your account. Ask your instructor or IT team for help with
    Linux setup if needed.
 2. **Download and open MONet.** Choose the file for your computer under
-   **Assets** on the [MONet GUI v0.2.0 release page](https://github.com/MirkoZETA/monet-rcsa-exercise-tool/releases/tag/gui-v0.2.0).
+   **Assets** on the [MONet GUI v0.2.1 release page](https://github.com/MirkoZETA/monet-rcsa-exercise-tool/releases/tag/gui-v0.2.1).
    - **Windows** — Run the Setup file. If it offers to install the Microsoft
      prerequisite, follow the prompts. Open **MONet** from the Start menu.
    - **Mac** — If unsure which package to choose, look for the chip or
@@ -52,7 +52,7 @@ classroom computer, ask your instructor or IT team to set up Docker and the app.
    node or link to see details.
 
 If the interface is too small, open **More actions (⋯) → Interface Size**
-and select 125%, 150%, 175% or 200% of your system's usual interface size.
+and select 125%, 150%, 175%, 200%, 300% or 400% of your system's usual interface size.
 Close and reopen MONet to apply the choice. Select **System Default** and
 reopen MONet to return to the system's scaling.
 If the enlarged interface leaves too little room for the workspace controls
@@ -64,7 +64,9 @@ reopens automatically. Your operating system's display scaling is preserved.
 - **Network** lets you browse a **Topology**, inspect a **Single Run**,
   **Compare** a baseline with a compatible run on the same topology, or use
   **Multi-Run** to inspect visible runs on the selected topology. The map
-  legend explains colors and markers.
+  legend explains colors and markers. Use **Fit Network** to reset the map
+  view and keep the nodes and directional arrows clear of the overlays when
+  space permits.
 - **Inspector** gives a quick summary when you select a node or link.
   Choose **Open Full Inspector** for topology properties or the report
   table. Hover over metric names and summaries for explanations.
@@ -73,6 +75,8 @@ reopens automatically. Your operating system's display scaling is preserved.
   a plus icon when the tab strip is crowded. Hover over the data or open
   **Plot Info** for units, what was counted and why data may be missing.
   Use **Style** to adjust the colors, grid and legend.
+  Custom Plot legends may show numbered series in a compact workspace.
+  Open **Plot Info** for their full simulation names and appearance.
 - **Export** saves the active scientific plot as SVG, PDF or PNG with its
   current appearance. Choose a filename, folder and figure size.
 
@@ -198,7 +202,7 @@ You can reopen older runs whose reports and network map are compatible.
 
 ### Simulator updates and offline use
 
-MONet v0.2.0 starts with the bundled v0.3.1 simulator contract on a fresh
+MONet v0.2.1 starts with the bundled v0.3.1 simulator contract on a fresh
 installation. Existing installations use their saved active contract.
 Compatible simulator updates can use the same GUI. Changes to the simulator
 interface or the meaning of its results may require a GUI update.

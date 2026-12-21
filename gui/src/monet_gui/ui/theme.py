@@ -27,7 +27,7 @@ DISABLED_TEXT = '#536579'
 RADIUS = 5
 
 INTERFACE_SIZE_KEY = 'interface/size_percent'
-INTERFACE_SIZES = (100, 125, 150, 175, 200)
+INTERFACE_SIZES = (100, 125, 150, 175, 200, 300, 400)
 
 
 def interface_size(settings=None):
